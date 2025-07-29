@@ -1,4 +1,4 @@
-# AI 도서추천
+# ai-book-recommender
 
 Google Gemini AI를 활용한 맞춤형 도서추천 애플리케이션입니다.
 
