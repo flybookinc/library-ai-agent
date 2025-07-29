@@ -1,0 +1,114 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// 플라이북 도서정보
+model Book {
+  id                    Int      @id @default(autoincrement()) @map("id")
+  isbn                  String   @db.VarChar(30)
+  title                 String   @db.VarChar(200)
+  publisher             String   @db.VarChar(100)
+  author                String   @db.VarChar(200)
+  authorId              Int      @default(0) @map("author_id")
+  bookImg               String   @db.VarChar(200) @map("book_img")
+  shareImg              String?  @db.VarChar(100) @map("share_img")
+  description           String   @db.MediumText
+  descriptionHtml       String?  @db.Text @map("description_html")
+  descriptionHtml2      String?  @db.Text @map("description_html2")
+  toc                   String?  @db.Text
+  price                 Int      @default(0)
+  standardPrice         Int      @default(0) @map("standard_price")
+  salesPrice            Int      @default(0) @map("sales_price")
+  point                 Int      @default(0)
+  mallType              String?  @db.VarChar(10) @map("mall_type")
+  stockStatus           String   @default("") @db.VarChar(10) @map("stock_status")
+  jego                  Int      @default(0)
+  keyword               String   @default("") @db.VarChar(255)
+  categoryId            Int      @default(0) @map("category_id")
+  genre                 Genre    @default(NONE)
+  practical             String   @default("") @db.VarChar(255)
+  difficulty            String   @default("보통인책") @db.VarChar(255)
+  page                  Int      @default(0)
+  married               String   @default("모두") @db.VarChar(255)
+  sex                   String   @default("모두") @db.VarChar(255)
+  printTitle            String   @default("") @db.VarChar(255) @map("print_title")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @default(now()) @updatedAt @map("updated_at")
+  pubdate               String   @db.VarChar(20)
+  confirmed             Confirmed @default(N)
+  isData                IsData   @default(Y) @map("is_data")
+  isUpdate              IsUpdate @default(N) @map("is_update")
+  isUpdate2             IsUpdate @default(N) @map("is_update2")
+  isManualRecomExcept   IsManualRecomExcept @default(N) @map("is_manual_recom_except")
+  locationLink          String?  @db.VarChar(255) @map("location_link")
+  status                BookStatus @default(SALE)
+
+  // 관계
+  summary BookSummary?
+
+  @@unique([isbn, title])
+  @@index([title])
+  @@index([author])
+  @@index([publisher])
+  @@index([pubdate])
+  @@map("fly_book")
+}
+
+// 플라이북 도서 요약
+model BookSummary {
+  id        BigInt   @id @default(autoincrement())
+  bookId    Int      @unique @map("book_id")
+  summary   String   @db.Text
+  createdAt DateTime? @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+
+  // 관계
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@map("fly_book_summary")
+}
+
+// Enum 정의
+enum Genre {
+  LITERATURE
+  PRACTICAL
+  NONE
+}
+
+enum Confirmed {
+  Y
+  N
+}
+
+enum IsData {
+  Y
+  N
+}
+
+enum IsUpdate {
+  Y
+  N
+}
+
+enum IsManualRecomExcept {
+  Y
+  N
+}
+
+enum BookStatus {
+  SALE
+  OUT
+  PROHIBITION
+  RESERVATION
+}

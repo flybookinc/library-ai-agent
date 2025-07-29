@@ -1,8 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# AI 도서추천
 
-## Getting Started
+Google Gemini AI를 활용한 맞춤형 도서추천 애플리케이션입니다.
 
-First, run the development server:
+## 기능
+
+- 사용자 입력에 따른 맞춤형 도서 추천
+- Google Gemini AI를 활용한 지능형 추천 시스템
+- Aladin API를 통한 상세 도서 정보 검색
+- ISBN 기반 플라이북 데이터베이스 연동
+- 책 요약 링크 제공 (m.flybook.kr/book/{id}/summary)
+- 반응형 웹 디자인
+- 실시간 추천 결과 표시
+
+## 시작하기
+
+### 1. 환경변수 설정
+
+프로젝트 루트에 `.env.local` 파일을 생성하고 필요한 API 키들을 설정하세요:
+
+```bash
+# Google Gemini API Key
+GOOGLE_GEMINI_API_KEY=your_gemini_api_key_here
+
+# Aladin API Key (책 정보 검색용)
+ALADIN_API_KEY=your_aladin_api_key_here
+
+# Database URL (MySQL)
+DATABASE_URL="mysql://username:password@localhost:3306/flybook"
+```
+
+### 2. API 키 발급
+
+#### Google Gemini API 키
+
+1. [Google AI Studio](https://makersuite.google.com/app/apikey)에 접속
+2. API 키 생성
+3. 생성된 키를 `.env.local` 파일에 설정
+
+#### Aladin API 키
+
+1. [Aladin API](http://www.aladin.co.kr/ttb/api/)에 접속
+2. API 키 신청 및 발급
+3. 생성된 키를 `.env.local` 파일에 설정
+
+### 3. 개발 서버 실행
 
 ```bash
 npm run dev
@@ -14,23 +55,39 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+브라우저에서 [http://localhost:3000](http://localhost:3000)을 열어 결과를 확인하세요.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## 기술 스택
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Framework**: Next.js 15 (App Router)
+- **AI**: Google Gemini AI
+- **Database**: MySQL (Prisma ORM)
+- **External APIs**: Aladin API
+- **Styling**: Tailwind CSS
+- **Language**: JavaScript (React)
 
-## Learn More
+## 프로젝트 구조
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├── app/
+│   ├── api/
+│   │   └── recommend/
+│   │       └── route.js      # 도서 추천 API
+│   ├── globals.css           # 전역 스타일
+│   ├── layout.js             # 루트 레이아웃
+│   └── page.js               # 메인 페이지
+└── ...
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 사용 방법
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. 메인 페이지에서 원하는 도서 유형이나 주제를 입력
+2. "도서 추천받기" 버튼 클릭
+3. AI가 추천하는 5권의 도서 목록 확인
 
-## Deploy on Vercel
+## 배포
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+이 Next.js 앱은 [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme)에서 쉽게 배포할 수 있습니다.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+자세한 내용은 [Next.js 배포 문서](https://nextjs.org/docs/app/building-your-application/deploying)를 참조하세요.
