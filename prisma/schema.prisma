@@ -36,7 +36,6 @@ model Book {
   jego                  Int      @default(0)
   keyword               String   @default("") @db.VarChar(255)
   categoryId            Int      @default(0) @map("category_id")
-  genre                 Genre    @default(NONE)
   practical             String   @default("") @db.VarChar(255)
   difficulty            String   @default("보통인책") @db.VarChar(255)
   page                  Int      @default(0)
@@ -46,13 +45,7 @@ model Book {
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @default(now()) @updatedAt @map("updated_at")
   pubdate               String   @db.VarChar(20)
-  confirmed             Confirmed @default(N)
-  isData                IsData   @default(Y) @map("is_data")
-  isUpdate              IsUpdate @default(N) @map("is_update")
-  isUpdate2             IsUpdate @default(N) @map("is_update2")
-  isManualRecomExcept   IsManualRecomExcept @default(N) @map("is_manual_recom_except")
   locationLink          String?  @db.VarChar(255) @map("location_link")
-  status                BookStatus @default(SALE)
 
   // 관계
   summary BookSummary?
@@ -77,38 +70,4 @@ model BookSummary {
   book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@map("fly_book_summary")
-}
-
-// Enum 정의
-enum Genre {
-  LITERATURE
-  PRACTICAL
-  NONE
-}
-
-enum Confirmed {
-  Y
-  N
-}
-
-enum IsData {
-  Y
-  N
-}
-
-enum IsUpdate {
-  Y
-  N
-}
-
-enum IsManualRecomExcept {
-  Y
-  N
-}
-
-enum BookStatus {
-  SALE
-  OUT
-  PROHIBITION
-  RESERVATION
 }
