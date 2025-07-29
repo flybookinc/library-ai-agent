@@ -6,7 +6,11 @@ module.exports = {
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        'flybook-blue': '#2157E4',
+      },
+    },
   },
   plugins: [require('@tailwindcss/typography')],
 };
