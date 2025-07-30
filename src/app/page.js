@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 
 export default function Home() {
@@ -12,6 +12,25 @@ export default function Home() {
   const [streamingBooks, setStreamingBooks] = useState([]);
   const [history, setHistory] = useState([]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+
+  // 로컬 스토리지에서 히스토리 불러오기
+  useEffect(() => {
+    const savedHistory = localStorage.getItem('bookRecommendationHistory');
+    if (savedHistory) {
+      try {
+        setHistory(JSON.parse(savedHistory));
+      } catch (error) {
+        console.error('히스토리 로드 오류:', error);
+      }
+    }
+    setHistoryLoading(false);
+  }, []);
+
+  // 히스토리가 변경될 때마다 로컬 스토리지에 저장
+  useEffect(() => {
+    localStorage.setItem('bookRecommendationHistory', JSON.stringify(history));
+  }, [history]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -109,6 +128,19 @@ export default function Home() {
     setShowHistoryModal(false); // 모바일에서 모달 닫기
   };
 
+  // 히스토리 아이템 삭제 핸들러
+  const handleDeleteHistory = (e, historyId) => {
+    e.stopPropagation(); // 클릭 이벤트 전파 방지
+    setHistory((prev) => prev.filter((item) => item.id !== historyId));
+  };
+
+  // 전체 히스토리 삭제 핸들러
+  const handleClearAllHistory = () => {
+    if (window.confirm('모든 추천 히스토리를 삭제하시겠습니까?')) {
+      setHistory([]);
+    }
+  };
+
   // 현재 표시할 책 목록 (스트리밍 중이면 streamingBooks, 완료되면 books)
   const displayBooks = loading ? streamingBooks : books;
 
@@ -192,8 +224,23 @@ export default function Home() {
           {/* 히스토리 사이드바 - 데스크톱에서만 표시 */}
           <div className="hidden lg:block w-80 flex-shrink-0">
             <div className="bg-white rounded-lg shadow-lg p-6 sticky top-8">
-              <h3 className="text-lg font-bold text-gray-800 mb-4">추천 히스토리</h3>
-              {history.length === 0 ? (
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-gray-800">추천 히스토리</h3>
+                {!historyLoading && history.length > 0 && (
+                  <button
+                    onClick={handleClearAllHistory}
+                    className="text-xs text-red-600 hover:text-red-800 transition-colors font-medium"
+                  >
+                    전체 삭제
+                  </button>
+                )}
+              </div>
+              {historyLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                  <span className="ml-2 text-sm text-gray-500">히스토리 불러오는 중...</span>
+                </div>
+              ) : history.length === 0 ? (
                 <p className="text-gray-500 text-sm">아직 추천 히스토리가 없습니다.</p>
               ) : (
                 <div className="space-y-3">
@@ -201,9 +248,18 @@ export default function Home() {
                     <div
                       key={item.id}
                       onClick={() => handleHistoryClick(item)}
-                      className="p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors border border-gray-200"
+                      className="p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors border border-gray-200 relative group"
                     >
-                      <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1">{item.prompt}</p>
+                      <button
+                        onClick={(e) => handleDeleteHistory(e, item.id)}
+                        className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100"
+                        title="삭제"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                      <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1 pr-6">{item.prompt}</p>
                       <p className="text-xs text-gray-500 mb-2">
                         {item.books.length}권의 책 • {item.timestamp}
                       </p>
@@ -419,17 +475,32 @@ export default function Home() {
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[80vh] overflow-hidden">
             <div className="flex items-center justify-between p-6 border-b">
               <h3 className="text-lg font-bold text-gray-800">추천 히스토리</h3>
-              <button
-                onClick={() => setShowHistoryModal(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+              <div className="flex items-center space-x-3">
+                {!historyLoading && history.length > 0 && (
+                  <button
+                    onClick={handleClearAllHistory}
+                    className="text-sm text-red-600 hover:text-red-800 transition-colors font-medium"
+                  >
+                    전체 삭제
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowHistoryModal(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
             </div>
             <div className="p-6 overflow-y-auto max-h-[calc(80vh-120px)]">
-              {history.length === 0 ? (
+              {historyLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                  <span className="ml-2 text-sm text-gray-500">히스토리 불러오는 중...</span>
+                </div>
+              ) : history.length === 0 ? (
                 <p className="text-gray-500 text-sm">아직 추천 히스토리가 없습니다.</p>
               ) : (
                 <div className="space-y-3">
@@ -437,9 +508,18 @@ export default function Home() {
                     <div
                       key={item.id}
                       onClick={() => handleHistoryClick(item)}
-                      className="p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors border border-gray-200"
+                      className="p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors border border-gray-200 relative group"
                     >
-                      <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1">{item.prompt}</p>
+                      <button
+                        onClick={(e) => handleDeleteHistory(e, item.id)}
+                        className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100"
+                        title="삭제"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                      <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1 pr-6">{item.prompt}</p>
                       <p className="text-xs text-gray-500 mb-2">
                         {item.books.length}권의 책 • {item.timestamp}
                       </p>
