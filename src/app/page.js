@@ -174,7 +174,7 @@ export default function Home() {
         <div className="lg:hidden mb-6 flex justify-end">
           <button
             onClick={() => setShowHistoryModal(true)}
-            className="bg-gray-600 text-white py-3 px-6 rounded-lg hover:bg-gray-700 transition-colors flex items-center justify-center space-x-2 font-medium"
+            className="border border-gray-300 text-gray-700 bg-white py-2 px-4 rounded-lg hover:bg-gray-100 transition-colors flex items-center justify-center space-x-2 font-medium"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
