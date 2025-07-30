@@ -59,13 +59,13 @@ export default function Home() {
                   break;
                 case 'book':
                   console.log('Received book data:', data.data);
-                  console.log('bookDetailLink:', data.data.bookDetailLink);
+                  console.log('detailLink:', data.data.detailLink);
                   setStreamingBooks((prev) => [...prev, data.data]);
                   break;
                 case 'complete':
                   console.log('Complete books data:', data.data.books);
                   data.data.books.forEach((book, index) => {
-                    console.log(`Book ${index + 1} bookDetailLink:`, book.bookDetailLink);
+                    console.log(`Book ${index + 1} detailLink:`, book.detailLink);
                   });
                   setBooks(data.data.books);
                   setLoading(false);
@@ -308,9 +308,9 @@ export default function Home() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
                             <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{book.title}</h3>
-                            {book.bookDetailLink && (
+                            {book.detailLink && (
                               <a
-                                href={book.bookDetailLink}
+                                href={book.detailLink}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="flex-shrink-0 p-1 hover:bg-gray-100 rounded transition-colors"

@@ -32,6 +32,10 @@ async function findBookIdByIsbn(isbn) {
     return {
       id: data.id || null,
       hasSummary: data.hasBookSummary || false,
+      detailLink: data.detailLink || null,
+      summaryLink:
+        data.summaryLink + '?token=2cbe853f99198ce2c46640e3043ed2d1f2d52967a856e7d98e63485eee455f30a83c1567a5dbca48' ||
+        null,
     };
   } catch (error) {
     console.error('API search error:', error);
@@ -39,13 +43,45 @@ async function findBookIdByIsbn(isbn) {
   }
 }
 
+// 부제를 제거하고 메인 제목만 추출하는 함수
+function extractMainTitle(fullTitle) {
+  if (!fullTitle) return '';
+
+  // "책 제목:" 패턴 제거
+  let mainTitle = fullTitle.replace(/^책\s*제목\s*[:：]\s*/, '').trim();
+
+  // 괄호로 구분된 부제 제거 (한글/영문 괄호 모두 처리)
+  mainTitle = mainTitle.replace(/[\(（].*?[\)）]/g, '').trim();
+
+  // 대시(-) 또는 하이픈으로 구분된 부제 제거
+  mainTitle = mainTitle.replace(/[\s]*[-－][\s]*.*$/, '').trim();
+
+  // 콜론(:)으로 구분된 부제 제거
+  mainTitle = mainTitle.replace(/[\s]*[:：][\s]*.*$/, '').trim();
+
+  // 슬래시(/)로 구분된 부제 제거
+  mainTitle = mainTitle.replace(/[\s]*\/[\s]*.*$/, '').trim();
+
+  // 물음표, 느낌표 등 특수문자 제거
+  mainTitle = mainTitle.replace(/[?!？！]/g, '').trim();
+
+  // 연속된 공백을 하나로 정리
+  mainTitle = mainTitle.replace(/\s+/g, ' ').trim();
+
+  return mainTitle;
+}
+
 // 알라딘 API로 책 검색
 async function searchBooksOnAladin(bookTitle) {
   try {
+    // 부제를 제거하고 메인 제목만 추출
+    const mainTitle = extractMainTitle(bookTitle);
+    console.log(`Original title: "${bookTitle}" -> Main title: "${mainTitle}"`);
+
     const aladinUrl = `http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${
       process.env.ALADIN_API_KEY
     }&Query=${encodeURIComponent(
-      bookTitle
+      mainTitle
     )}&QueryType=Title&MaxResults=1&start=1&SearchTarget=Book&output=js&Version=20131101`;
 
     const response = await fetch(aladinUrl);
@@ -61,22 +97,10 @@ async function searchBooksOnAladin(bookTitle) {
     const bookInfo = await findBookIdByIsbn(book.isbn13);
     const bookId = bookInfo?.id;
 
-    // bookDetailLink는 항상 설정 (bookId가 있는 경우)
-    const bookDetailLink = bookId ? `https://www.flybook.kr/book/${bookId}` : null;
-
-    console.log('bookDetailLink', bookDetailLink);
-
-    // summaryLink는 BookSummary가 있는 경우에만 설정
-    let summaryLink = null;
-    if (bookId && bookInfo?.hasSummary) {
-      summaryLink = `https://m.flybook.kr/book/${bookId}/summary`;
-    }
+    console.log('bookInfo', bookInfo);
 
     if (bookId) {
       console.log(`Found book: ${book.title} (ID: ${bookId})`);
-      if (summaryLink) {
-        console.log(`Book has summary: ${book.title}`);
-      }
     } else {
       console.log(`No book found in database: ${book.title}`);
     }
@@ -91,12 +115,12 @@ async function searchBooksOnAladin(bookTitle) {
       publisher: book.publisher,
       pubDate: book.pubDate,
       price: book.priceStandard,
-      bookDetailLink: bookDetailLink,
-      summaryLink: summaryLink,
+      detailLink: bookInfo.detailLink,
+      summaryLink: bookInfo.summaryLink,
     };
 
     console.log(`Book data for "${book.title}":`, {
-      bookDetailLink: bookData.bookDetailLink,
+      detailLink: bookData.detailLink,
       summaryLink: bookData.summaryLink,
       bookId: bookId,
     });
@@ -136,7 +160,7 @@ export async function POST(request) {
           const recommendedBooks = new Set();
 
           const enhancedPrompt = `
-            다음 요청에 대해 10권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
+            다음 요청에 대해 3권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
             
             형식 1:
             책 제목: [책 제목]
@@ -152,8 +176,20 @@ export async function POST(request) {
             
             요청: ${prompt}
             
+            ${
+              recommendedBooks.size > 0
+                ? `
+            다음 책들은 이미 추천되었으므로 제외해주세요:
+            ${Array.from(recommendedBooks)
+              .map((book) => `- ${book}`)
+              .join('\n')}
+            `
+                : ''
+            }
+            
             응답은 한국어로 하고, 각 책을 구분선이나 줄바꿈으로 구분해주세요.
             추천 이유는 반드시 포함해주세요.
+            ${recommendedBooks.size > 0 ? '이미 추천된 책은 절대 포함하지 마세요.' : ''}
           `;
 
           // 추천 텍스트 전송
@@ -164,7 +200,6 @@ export async function POST(request) {
           let result;
           try {
             result = await model.generateContent(enhancedPrompt);
-            const recommendations = result.response.text();
           } catch (error) {
             console.error('Gemini API Error:', error);
 
@@ -223,13 +258,13 @@ export async function POST(request) {
               currentBook = { title: null, reason: null };
 
               // 제목 추출
-              let title = line;
+              let title = '';
               if (line.includes('책 제목:')) {
-                title = line.replace('책 제목:', '').trim();
+                title = line.replace(/^책\s*제목\s*[:：]\s*/, '').trim();
               } else if (line.includes('제목:')) {
-                title = line.replace('제목:', '').trim();
+                title = line.replace(/^제목\s*[:：]\s*/, '').trim();
               } else if (line.includes('**책 제목:**')) {
-                title = line.replace('**책 제목:**', '').trim();
+                title = line.replace(/\*\*책\s*제목\s*[:：]\*\*/, '').trim();
               } else if (line.includes('***')) {
                 // *** 다음에 오는 라인이 제목일 가능성이 높음
                 if (i + 1 < lines.length && !lines[i + 1].includes('ISBN:') && !lines[i + 1].includes('추천 이유:')) {
@@ -238,7 +273,8 @@ export async function POST(request) {
                 }
               }
 
-              if (title && title !== '***') {
+              // 제목이 비어있지 않고 ***가 아닌 경우에만 설정
+              if (title && title !== '***' && title.length > 0) {
                 // **** 제거 및 공백 정리
                 currentBook.title = title.replace(/\*+/g, '').trim();
               }
@@ -287,6 +323,9 @@ export async function POST(request) {
               !line.includes('추천이유:') &&
               !line.includes('이유:') &&
               !line.includes('**추천 이유:**') &&
+              !line.includes('책 제목:') &&
+              !line.includes('제목:') &&
+              !line.includes('**책 제목:**') &&
               line.length > 0
             ) {
               // **** 제거 및 공백 정리
@@ -362,6 +401,7 @@ export async function POST(request) {
                   응답은 한국어로 하고, 각 책을 구분선이나 줄바꿈으로 구분해주세요.
                   추천 이유는 반드시 포함해주세요.
                   이미 추천된 책은 절대 포함하지 마세요.
+                  책 제목에는 특수문자나 부제를 포함하지 말고 간단명료하게 작성해주세요.
                 `;
 
                 try {
@@ -487,11 +527,15 @@ export async function POST(request) {
               )
             );
 
+            // 제목에서 특수문자 제거 및 정리
+            const cleanedTitle = extractMainTitle(title);
+            console.log(`Original title: "${title}" -> Cleaned title: "${cleanedTitle}"`);
+
             let bookDetails;
             try {
-              bookDetails = await searchBooksOnAladin(title);
+              bookDetails = await searchBooksOnAladin(cleanedTitle);
             } catch (error) {
-              console.error(`Aladin API Error for "${title}":`, error);
+              console.error(`Aladin API Error for "${cleanedTitle}":`, error);
               // 알라딘 API 오류 시에도 계속 진행 (다른 책들은 검색)
               continue;
             }
@@ -499,24 +543,6 @@ export async function POST(request) {
             if (bookDetails) {
               // 추천 이유와 ISBN 추가
               bookDetails.recommendationReason = bookInfo.reason;
-
-              // AI가 제공한 ISBN으로도 책 번호 찾기 시도 (API 사용)
-              if (bookDetails.isbn13) {
-                const aiBookInfo = await findBookIdByIsbn(bookDetails.isbn13);
-                const aiBookId = aiBookInfo?.id;
-                if (aiBookId) {
-                  // bookDetailLink 설정
-                  bookDetails.bookDetailLink = `https://www.flybook.kr/book/${aiBookId}`;
-
-                  // BookSummary 존재 여부 확인하여 summaryLink 설정
-                  if (aiBookInfo?.hasSummary) {
-                    bookDetails.summaryLink = `https://m.flybook.kr/book/${aiBookId}/summary`;
-                    console.log(`Found book with AI ISBN summary: ${bookDetails.title} (ID: ${aiBookId})`);
-                  } else {
-                    console.log(`Found book with AI ISBN (no summary): ${bookDetails.title} (ID: ${aiBookId})`);
-                  }
-                }
-              }
 
               // 추천된 책 목록에 추가
               recommendedBooks.add(bookDetails.title.toLowerCase());
