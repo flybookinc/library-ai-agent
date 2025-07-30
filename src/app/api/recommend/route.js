@@ -32,10 +32,10 @@ async function findBookIdByIsbn(isbn) {
     return {
       id: data.id || null,
       hasSummary: data.hasBookSummary || false,
-      detailLink: data.detailLink || null,
-      summaryLink:
-        data.summaryLink + '?token=2cbe853f99198ce2c46640e3043ed2d1f2d52967a856e7d98e63485eee455f30a83c1567a5dbca48' ||
-        null,
+      detailLink: data.detailLink,
+      summaryLink: data.summaryLink
+        ? data.summaryLink + '?token=2cbe853f99198ce2c46640e3043ed2d1f2d52967a856e7d98e63485eee455f30a83c1567a5dbca48'
+        : null,
     };
   } catch (error) {
     console.error('API search error:', error);
