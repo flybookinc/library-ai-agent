@@ -160,7 +160,7 @@ export async function POST(request) {
           const recommendedBooks = new Set();
 
           const enhancedPrompt = `
-            다음 요청에 대해 3권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
+            다음 요청에 대해 10권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
             
             형식 1:
             책 제목: [책 제목]
