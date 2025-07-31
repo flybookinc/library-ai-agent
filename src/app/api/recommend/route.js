@@ -10,35 +10,50 @@ async function findBookIdByIsbn(isbn) {
     // ISBN 정규화 (하이픈 제거)
     const normalizedIsbn = isbn.replace(/-/g, '');
 
-    // 외부 API 호출
-    const response = await fetch(`https://mapi.flybook.kr/book/isbn/${normalizedIsbn}`);
+    // 외부 API 호출 (타임아웃 3초)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
 
-    if (!response.ok) {
-      console.error(`API request failed: ${response.status} ${response.statusText}`);
+    try {
+      const response = await fetch(`https://mapi.flybook.kr/book/isbn/${normalizedIsbn}`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        console.error(`API request failed: ${response.status} ${response.statusText}`);
+        return null;
+      }
+
+      const result = await response.json();
+
+      // API 응답 구조 확인
+      if (result.error !== 0) {
+        console.error(`API error: ${result.message}`);
+        return null;
+      }
+
+      const data = result.data;
+
+      // console.log('data@@', data);
+
+      // API 응답에서 book ID와 summary 정보 반환
+      return {
+        id: data.id || null,
+        page: data.page || null,
+        hasSummary: data.hasBookSummary || false,
+        detailLink: data.detailLink,
+        summaryLink: data.summaryLink
+          ? data.summaryLink + '?token=2cbe853f99198ce2c46640e3043ed2d1f2d52967a856e7d98e63485eee455f30a83c1567a5dbca48'
+          : null,
+      };
+    } catch (error) {
+      clearTimeout(timeoutId);
+      console.error('API search error:', error);
       return null;
     }
-
-    const result = await response.json();
-
-    // API 응답 구조 확인
-    if (result.error !== 0) {
-      console.error(`API error: ${result.message}`);
-      return null;
-    }
-
-    const data = result.data;
-
-    // API 응답에서 book ID와 summary 정보 반환
-    return {
-      id: data.id || null,
-      hasSummary: data.hasBookSummary || false,
-      detailLink: data.detailLink,
-      summaryLink: data.summaryLink
-        ? data.summaryLink + '?token=2cbe853f99198ce2c46640e3043ed2d1f2d52967a856e7d98e63485eee455f30a83c1567a5dbca48'
-        : null,
-    };
   } catch (error) {
-    console.error('API search error:', error);
+    console.error('findBookIdByIsbn error:', error);
     return null;
   }
 }
@@ -65,6 +80,9 @@ function extractMainTitle(fullTitle) {
   // 물음표, 느낌표 등 특수문자 제거
   mainTitle = mainTitle.replace(/[?!？！]/g, '').trim();
 
+  // 대괄호, 중괄호, 소괄호 등 특수문자 제거 (이미 처리된 괄호 제외)
+  mainTitle = mainTitle.replace(/[\[\]{}<>"'`~@#$%^&*+=|\\;]/g, '').trim();
+
   // 연속된 공백을 하나로 정리
   mainTitle = mainTitle.replace(/\s+/g, ' ').trim();
 
@@ -82,52 +100,70 @@ async function searchBooksOnAladin(bookTitle) {
       process.env.ALADIN_API_KEY
     }&Query=${encodeURIComponent(
       mainTitle
-    )}&QueryType=Title&MaxResults=1&start=1&SearchTarget=Book&output=js&Version=20131101`;
+    )}&QueryType=Title&MaxResults=10&start=1&SearchTarget=Book&output=js&Version=20131101`;
+    // console.log('aladinUrl', aladinUrl);
 
-    const response = await fetch(aladinUrl);
-    const data = await response.json();
+    // 알라딘 API 호출 (타임아웃 3초)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
 
-    if (data.errorCode || !data.item || data.item.length === 0) {
+    try {
+      const response = await fetch(aladinUrl, {
+        signal: controller.signal,
+      });
+      const data = await response.json();
+
+      if (data.errorCode || !data.item || data.item.length === 0) {
+        console.log('search error', mainTitle);
+        console.log(aladinUrl);
+        return null;
+      }
+
+      const book = data.item[0];
+
+      // console.log('book', book);
+
+      // ISBN으로 책 번호 찾기 (API 사용)
+      const bookInfo = await findBookIdByIsbn(book.isbn13);
+      const bookId = bookInfo?.id;
+
+      // console.log('bookInfo', bookInfo);
+
+      if (bookId) {
+        console.log(`Found book: ${book.title} (ID: ${bookId})`);
+      } else {
+        console.log(`No book found in database: ${book.title}`);
+      }
+
+      const bookData = {
+        title: book.title,
+        author: book.author,
+        cover: book.cover,
+        description: book.description,
+        isbn: book.isbn,
+        isbn13: book.isbn13,
+        publisher: book.publisher,
+        pubDate: book.pubDate,
+        price: book.priceStandard,
+        page: bookInfo?.page,
+        detailLink: bookInfo?.detailLink,
+        summaryLink: bookInfo?.summaryLink,
+      };
+
+      console.log(`Book data for "${book.title}":`, {
+        detailLink: bookData.detailLink,
+        summaryLink: bookData.summaryLink,
+        bookId: bookId,
+      });
+
+      return bookData;
+    } catch (error) {
+      clearTimeout(timeoutId);
+      console.error('Aladin search error:', error);
       return null;
     }
-
-    const book = data.item[0];
-
-    // ISBN으로 책 번호 찾기 (API 사용)
-    const bookInfo = await findBookIdByIsbn(book.isbn13);
-    const bookId = bookInfo?.id;
-
-    console.log('bookInfo', bookInfo);
-
-    if (bookId) {
-      console.log(`Found book: ${book.title} (ID: ${bookId})`);
-    } else {
-      console.log(`No book found in database: ${book.title}`);
-    }
-
-    const bookData = {
-      title: book.title,
-      author: book.author,
-      cover: book.cover,
-      description: book.description,
-      isbn: book.isbn,
-      isbn13: book.isbn13,
-      publisher: book.publisher,
-      pubDate: book.pubDate,
-      price: book.priceStandard,
-      detailLink: bookInfo.detailLink,
-      summaryLink: bookInfo.summaryLink,
-    };
-
-    console.log(`Book data for "${book.title}":`, {
-      detailLink: bookData.detailLink,
-      summaryLink: bookData.summaryLink,
-      bookId: bookId,
-    });
-
-    return bookData;
   } catch (error) {
-    console.error('Aladin search error:', error);
+    console.error('searchBooksOnAladin error:', error);
     return null;
   }
 }
@@ -139,47 +175,57 @@ function sendStreamData(data) {
 
 export async function POST(request) {
   try {
-    const { prompt } = await request.json();
+    const { prompt, model = 'gemini-2.5-pro', excludedBooks = [] } = await request.json();
 
     if (!prompt) {
       return Response.json({ message: 'Prompt is required' }, { status: 400 });
+    }
+
+    // 지원하는 모델 목록
+    const supportedModels = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+
+    if (!supportedModels.includes(model)) {
+      return Response.json({ message: 'Unsupported model' }, { status: 400 });
     }
 
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
         try {
+          const startTime = Date.now();
+
           // 상태 업데이트
           controller.enqueue(
             encoder.encode(sendStreamData({ type: 'status', data: 'AI가 책을 추천하고 있습니다...' }))
           );
 
-          const model = genAI.getGenerativeModel({ model: 'gemini-2.5-pro' });
+          const geminiModel = genAI.getGenerativeModel({
+            model: model,
+          });
 
-          // 이미 추천된 책들을 추적하기 위한 Set
+          // 이미 추천된 책들을 추적하기 위한 Set (히스토리 + 현재 세션)
           const recommendedBooks = new Set();
 
+          // 히스토리에서 제외할 책들 추가
+          excludedBooks.forEach((bookTitle) => {
+            recommendedBooks.add(bookTitle.toLowerCase());
+          });
+
+          console.log(`제외할 책들 (${excludedBooks.length}권):`, excludedBooks);
+
           const enhancedPrompt = `
-            다음 요청에 대해 10권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
+            다음 요청에 대해 10권의 도서를 추천해주세요. 간단하고 명확하게 작성해주세요.
             
-            형식 1:
+            형식:
             책 제목: [책 제목]
-            추천 이유: [2-3줄로 간단히 설명]
-            
-            형식 2:
-            [책 제목]
-            추천 이유: [2-3줄로 간단히 설명]
-            
-            형식 3:
-            **책 제목:** [책 제목]
-            **추천 이유:** [2-3줄로 간단히 설명]
+            추천 이유: [1-2줄로 간단히 설명]
             
             요청: ${prompt}
             
             ${
               recommendedBooks.size > 0
                 ? `
-            다음 책들은 이미 추천되었으므로 제외해주세요:
+            제외할 책들 (이미 추천된 책들):
             ${Array.from(recommendedBooks)
               .map((book) => `- ${book}`)
               .join('\n')}
@@ -187,9 +233,8 @@ export async function POST(request) {
                 : ''
             }
             
-            응답은 한국어로 하고, 각 책을 구분선이나 줄바꿈으로 구분해주세요.
-            추천 이유는 반드시 포함해주세요.
-            ${recommendedBooks.size > 0 ? '이미 추천된 책은 절대 포함하지 마세요.' : ''}
+            한국어로 응답하고, 각 책을 줄바꿈으로 구분해주세요.
+            ${recommendedBooks.size > 0 ? '위에 나열된 책들은 이미 추천된 책들이므로 절대 포함하지 마세요.' : ''}
           `;
 
           // 추천 텍스트 전송
@@ -197,40 +242,85 @@ export async function POST(request) {
             encoder.encode(sendStreamData({ type: 'status', data: '도서 정보를 검색하고 있습니다...' }))
           );
 
-          let result;
+          let recommendations = '';
           try {
-            result = await model.generateContent(enhancedPrompt);
-          } catch (error) {
-            console.error('Gemini API Error:', error);
+            // 일반적인 방식으로 Gemini API 호출
+            const result = await geminiModel.generateContent(enhancedPrompt);
+            recommendations = result.response.text();
 
-            // 503 오류 (서비스 과부하) 처리
+            // 응답 시간 측정 및 전송
+            const responseTime = Date.now() - startTime;
+            controller.enqueue(
+              encoder.encode(
+                sendStreamData({
+                  type: 'response_time',
+                  data: responseTime,
+                })
+              )
+            );
+
+            // 전체 추천 텍스트를 한 번에 전송
+            // controller.enqueue(
+            //   encoder.encode(
+            //     sendStreamData({
+            //       type: 'recommendations_stream',
+            //       data: recommendations,
+            //     })
+            //   )
+            // );
+          } catch (error) {
+            // 상세한 에러 로깅
+            console.error('=== Gemini API Error Details ===');
+            console.error('Error message:', error.message);
+            console.error('Error name:', error.name);
+            console.error('Error stack:', error.stack);
+            console.error('Error code:', error.code);
+            console.error('Error status:', error.status);
+            console.error('Error statusText:', error.statusText);
+            console.error('Full error object:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
+            console.error('=== End Error Details ===');
+
+            let errorMessage = 'AI 추천 서비스에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.';
+            let errorType = 'general';
+
+            // 구체적인 에러 유형별 처리
             if (error.message.includes('503') || error.message.includes('overloaded')) {
-              controller.enqueue(
-                encoder.encode(
-                  sendStreamData({
-                    type: 'error',
-                    data: 'AI 서비스가 일시적으로 과부하 상태입니다. 잠시 후 다시 시도해주세요.',
-                  })
-                )
-              );
-            } else {
-              controller.enqueue(
-                encoder.encode(
-                  sendStreamData({
-                    type: 'error',
-                    data: 'AI 추천 서비스에 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.',
-                  })
-                )
-              );
+              errorMessage = 'AI 서비스가 일시적으로 과부하 상태입니다. 잠시 후 다시 시도해주세요.';
+              errorType = 'overload';
+            } else if (error.message.includes('500') || error.message.includes('Internal Server Error')) {
+              errorMessage = 'AI 서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+              errorType = 'server_error';
+            } else if (error.message.includes('429') || error.message.includes('rate limit')) {
+              errorMessage = '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.';
+              errorType = 'rate_limit';
+            } else if (error.message.includes('401') || error.message.includes('unauthorized')) {
+              errorMessage = 'API 인증에 문제가 있습니다. 관리자에게 문의해주세요.';
+              errorType = 'auth_error';
+            } else if (error.message.includes('timeout') || error.message.includes('ETIMEDOUT')) {
+              errorMessage = '요청 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.';
+              errorType = 'timeout';
+            } else if (error.message.includes('network') || error.message.includes('fetch')) {
+              errorMessage = '네트워크 연결에 문제가 있습니다. 인터넷 연결을 확인해주세요.';
+              errorType = 'network_error';
             }
+
+            controller.enqueue(
+              encoder.encode(
+                sendStreamData({
+                  type: 'error',
+                  data: errorMessage,
+                  errorType: errorType,
+                  errorDetails: {
+                    message: error.message,
+                    code: error.code,
+                    status: error.status,
+                  },
+                })
+              )
+            );
             controller.close();
             return;
           }
-
-          const recommendations = result.response.text();
-
-          // 추천 텍스트 전송
-          controller.enqueue(encoder.encode(sendStreamData({ type: 'recommendations', data: recommendations })));
 
           // 책 정보들을 추출 (더 유연한 파싱)
           const bookInfos = [];
@@ -275,8 +365,12 @@ export async function POST(request) {
 
               // 제목이 비어있지 않고 ***가 아닌 경우에만 설정
               if (title && title !== '***' && title.length > 0) {
-                // **** 제거 및 공백 정리
-                currentBook.title = title.replace(/\*+/g, '').trim();
+                // 특수문자 제거 및 공백 정리
+                currentBook.title = title
+                  .replace(/[\[\](){}<>"'`~!@#$%^&*+=|\\:;?.,]/g, '') // 대부분의 특수문자 제거
+                  .replace(/\*+/g, '') // 별표 제거
+                  .replace(/^책\s*제목\s*/, '') // "책 제목" 제거
+                  .trim();
               }
             }
             // 추천 이유 패턴 매칭
@@ -328,8 +422,12 @@ export async function POST(request) {
               !line.includes('**책 제목:**') &&
               line.length > 0
             ) {
-              // **** 제거 및 공백 정리
-              currentBook.title = line.replace(/\*+/g, '').trim();
+              // 특수문자 제거 및 공백 정리
+              currentBook.title = line
+                .replace(/[\[\](){}<>"'`~!@#$%^&*+=|\\:;?.,]/g, '') // 대부분의 특수문자 제거
+                .replace(/\*+/g, '') // 별표 제거
+                .replace(/^책\s*제목\s*/, '') // "책 제목" 제거
+                .trim();
             }
           }
 
@@ -346,170 +444,29 @@ export async function POST(request) {
             }))
           );
 
-          // 최대 10개만 사용
-          const limitedBookInfos = bookInfos.slice(0, 10);
+          // 최대 6개만 사용
+          const limitedBookInfos = bookInfos.slice(0, 6);
 
-          // 각 책에 대해 알라딘 API로 상세 정보 검색
-          const booksWithDetails = [];
-          let validBookCount = 0;
-          const maxValidBooks = 6; // 최종적으로 표시할 유효한 책의 수
-          let retryCount = 0;
-          const maxRetries = 3; // 최대 재시도 횟수
-
-          for (let i = 0; i < limitedBookInfos.length && validBookCount < maxValidBooks; i++) {
-            const bookInfo = limitedBookInfos[i];
+          // 병렬 처리를 위한 검색 함수
+          const searchBookDetails = async (bookInfo, index) => {
             const title = bookInfo.title;
 
-            // 제목이 없는 경우 건너뛰기
             if (!title || title.trim() === '') {
-              console.log(`Skipping book - no title`);
-              continue;
+              return null;
             }
 
-            // 이미 추천된 책인지 확인
-            if (recommendedBooks.has(title.toLowerCase())) {
-              console.log(`Skipping duplicate book: ${title}`);
+            // 이미 추천된 책인지 확인 (정확한 매칭 + 부분 매칭)
+            const titleLower = title.toLowerCase();
+            const isAlreadyRecommended = Array.from(recommendedBooks).some((excludedBook) => {
+              const excludedLower = excludedBook.toLowerCase();
+              return (
+                titleLower === excludedLower || titleLower.includes(excludedLower) || excludedLower.includes(titleLower)
+              );
+            });
 
-              // 중복된 책이 너무 많으면 새로운 추천 요청
-              retryCount++;
-              if (retryCount >= maxRetries) {
-                console.log('Too many duplicate books, requesting new recommendations...');
-
-                // 새로운 추천 요청
-                const retryPrompt = `
-                  다음 요청에 대해 10권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
-                  
-                  형식 1:
-                  책 제목: [책 제목]
-                  추천 이유: [2-3줄로 간단히 설명]
-                  
-                  형식 2:
-                  [책 제목]
-                  추천 이유: [2-3줄로 간단히 설명]
-                  
-                  형식 3:
-                  **책 제목:** [책 제목]
-                  **추천 이유:** [2-3줄로 간단히 설명]
-                  
-                  요청: ${prompt}
-                  
-                  다음 책들은 이미 추천되었으므로 제외해주세요:
-                  ${Array.from(recommendedBooks)
-                    .map((book) => `- ${book}`)
-                    .join('\n')}
-                  
-                  응답은 한국어로 하고, 각 책을 구분선이나 줄바꿈으로 구분해주세요.
-                  추천 이유는 반드시 포함해주세요.
-                  이미 추천된 책은 절대 포함하지 마세요.
-                  책 제목에는 특수문자나 부제를 포함하지 말고 간단명료하게 작성해주세요.
-                `;
-
-                try {
-                  const retryResult = await model.generateContent(retryPrompt);
-                  const newRecommendations = retryResult.response.text();
-
-                  // 새로운 추천 결과 파싱 및 처리
-                  const newBookInfos = [];
-                  const newLines = newRecommendations
-                    .split('\n')
-                    .map((line) => line.trim())
-                    .filter((line) => line.length > 0);
-
-                  let newCurrentBook = null;
-
-                  for (let j = 0; j < newLines.length; j++) {
-                    const line = newLines[j];
-
-                    if (
-                      line.includes('책 제목:') ||
-                      line.includes('제목:') ||
-                      line.includes('***') ||
-                      line.includes('**책 제목:**')
-                    ) {
-                      if (newCurrentBook && newCurrentBook.title) {
-                        newBookInfos.push(newCurrentBook);
-                      }
-                      newCurrentBook = { title: null, reason: null };
-
-                      let title = line;
-                      if (line.includes('책 제목:')) {
-                        title = line.replace('책 제목:', '').trim();
-                      } else if (line.includes('제목:')) {
-                        title = line.replace('제목:', '').trim();
-                      } else if (line.includes('**책 제목:**')) {
-                        title = line.replace('**책 제목:**', '').trim();
-                      } else if (line.includes('***')) {
-                        if (
-                          j + 1 < newLines.length &&
-                          !newLines[j + 1].includes('ISBN:') &&
-                          !newLines[j + 1].includes('추천 이유:')
-                        ) {
-                          title = newLines[j + 1];
-                          j++;
-                        }
-                      }
-
-                      if (title && title !== '***') {
-                        newCurrentBook.title = title.replace(/\*+/g, '').trim();
-                      }
-                    } else if (
-                      (line.includes('추천 이유:') ||
-                        line.includes('추천이유:') ||
-                        line.includes('이유:') ||
-                        line.includes('**추천 이유:**')) &&
-                      newCurrentBook
-                    ) {
-                      let reason = line
-                        .replace('추천 이유:', '')
-                        .replace('추천이유:', '')
-                        .replace('이유:', '')
-                        .replace('**추천 이유:**', '')
-                        .trim();
-
-                      let k = j + 1;
-                      while (
-                        k < newLines.length &&
-                        !newLines[k].includes('책 제목:') &&
-                        !newLines[k].includes('제목:') &&
-                        !newLines[k].includes('**책 제목:**') &&
-                        !newLines[k].includes('***') &&
-                        !newLines[k].includes('추천 이유:') &&
-                        !newLines[k].includes('추천이유:') &&
-                        !newLines[k].includes('이유:') &&
-                        !newLines[k].includes('**추천 이유:**')
-                      ) {
-                        reason += ' ' + newLines[k];
-                        k++;
-                      }
-                      j = k - 1;
-
-                      newCurrentBook.reason = reason.replace(/\*+/g, '').trim();
-                    } else if (
-                      newCurrentBook &&
-                      !newCurrentBook.title &&
-                      !line.includes('추천 이유:') &&
-                      !line.includes('추천이유:') &&
-                      !line.includes('이유:') &&
-                      !line.includes('**추천 이유:**') &&
-                      line.length > 0
-                    ) {
-                      newCurrentBook.title = line.replace(/\*+/g, '').trim();
-                    }
-                  }
-
-                  if (newCurrentBook && newCurrentBook.title) {
-                    newBookInfos.push(newCurrentBook);
-                  }
-
-                  // 새로운 책 정보를 기존 배열에 추가
-                  limitedBookInfos.push(...newBookInfos.slice(0, 5)); // 최대 5개만 추가
-                  retryCount = 0; // 재시도 카운트 리셋
-                } catch (error) {
-                  console.error('Retry recommendation error:', error);
-                  continue;
-                }
-              }
-              continue;
+            if (isAlreadyRecommended) {
+              console.log(`이미 추천된 책 제외: "${title}"`);
+              return null;
             }
 
             // 추천 이유가 없는 경우 기본 메시지 설정
@@ -517,38 +474,48 @@ export async function POST(request) {
               bookInfo.reason = 'AI가 추천한 도서입니다.';
             }
 
-            // 진행 상황 업데이트
-            controller.enqueue(
-              encoder.encode(
-                sendStreamData({
-                  type: 'status',
-                  data: `${validBookCount + 1}번째 유효한 도서 정보를 검색하고 있습니다...`,
-                })
-              )
-            );
-
             // 제목에서 특수문자 제거 및 정리
             const cleanedTitle = extractMainTitle(title);
-            console.log(`Original title: "${title}" -> Cleaned title: "${cleanedTitle}"`);
 
-            let bookDetails;
             try {
-              bookDetails = await searchBooksOnAladin(cleanedTitle);
+              const bookDetails = await searchBooksOnAladin(cleanedTitle);
+              if (bookDetails) {
+                bookDetails.recommendationReason = bookInfo.reason;
+                return bookDetails;
+              }
             } catch (error) {
               console.error(`Aladin API Error for "${cleanedTitle}":`, error);
-              // 알라딘 API 오류 시에도 계속 진행 (다른 책들은 검색)
-              continue;
             }
 
-            if (bookDetails) {
-              // 추천 이유와 ISBN 추가
-              bookDetails.recommendationReason = bookInfo.reason;
+            return null;
+          };
+
+          // 병렬로 책 검색 실행
+          const searchPromises = limitedBookInfos.map((bookInfo, index) => searchBookDetails(bookInfo, index));
+
+          // 진행 상황 업데이트
+          controller.enqueue(
+            encoder.encode(
+              sendStreamData({
+                type: 'status',
+                data: '도서 정보를 병렬로 검색하고 있습니다...',
+              })
+            )
+          );
+
+          // 병렬 검색 결과 처리
+          const searchResults = await Promise.allSettled(searchPromises);
+          const booksWithDetails = [];
+
+          for (let i = 0; i < searchResults.length; i++) {
+            const result = searchResults[i];
+            if (result.status === 'fulfilled' && result.value) {
+              const bookDetails = result.value;
 
               // 추천된 책 목록에 추가
               recommendedBooks.add(bookDetails.title.toLowerCase());
 
               booksWithDetails.push(bookDetails);
-              validBookCount++;
 
               // 개별 책 정보 스트리밍
               controller.enqueue(
@@ -559,15 +526,24 @@ export async function POST(request) {
                   })
                 )
               );
+
+              // 충분한 책을 찾으면 중단
+              if (booksWithDetails.length >= 6) {
+                break;
+              }
             }
           }
 
-          // 완료 신호 전송
+          // 완료 신호 전송 (responseTime 포함)
+          const finalResponseTime = Date.now() - startTime;
           controller.enqueue(
             encoder.encode(
               sendStreamData({
                 type: 'complete',
-                data: { books: booksWithDetails },
+                data: {
+                  books: booksWithDetails,
+                  responseTime: finalResponseTime,
+                },
               })
             )
           );
@@ -576,19 +552,36 @@ export async function POST(request) {
 
           controller.close();
         } catch (error) {
-          console.error('Stream error:', error);
+          // 상세한 스트림 에러 로깅
+          console.error('=== Stream Error Details ===');
+          console.error('Error message:', error.message);
+          console.error('Error name:', error.name);
+          console.error('Error stack:', error.stack);
+          console.error('Error code:', error.code);
+          console.error('Error status:', error.status);
+          console.error('Error statusText:', error.statusText);
+          console.error('Full error object:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
+          console.error('=== End Stream Error Details ===');
 
           let errorMessage = '알 수 없는 오류가 발생했습니다.';
+          let errorType = 'unknown';
 
           // 오류 유형에 따른 메시지 설정
           if (error.message.includes('API key')) {
             errorMessage = 'API 키 설정에 문제가 있습니다. 관리자에게 문의해주세요.';
+            errorType = 'api_key_error';
           } else if (error.message.includes('network') || error.message.includes('fetch')) {
             errorMessage = '네트워크 연결에 문제가 있습니다. 인터넷 연결을 확인해주세요.';
+            errorType = 'network_error';
           } else if (error.message.includes('timeout')) {
             errorMessage = '요청 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.';
+            errorType = 'timeout_error';
           } else if (error.message.includes('rate limit')) {
             errorMessage = '요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.';
+            errorType = 'rate_limit_error';
+          } else if (error.message.includes('500') || error.message.includes('Internal Server Error')) {
+            errorMessage = '서버 내부 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
+            errorType = 'server_error';
           }
 
           controller.enqueue(
@@ -596,6 +589,13 @@ export async function POST(request) {
               sendStreamData({
                 type: 'error',
                 data: errorMessage,
+                errorType: errorType,
+                errorDetails: {
+                  message: error.message,
+                  code: error.code,
+                  status: error.status,
+                  stack: error.stack,
+                },
               })
             )
           );
@@ -612,11 +612,28 @@ export async function POST(request) {
       },
     });
   } catch (error) {
-    console.error('Gemini API Error:', error);
+    // 상세한 최상위 에러 로깅
+    console.error('=== Top Level Error Details ===');
+    console.error('Error message:', error.message);
+    console.error('Error name:', error.name);
+    console.error('Error stack:', error.stack);
+    console.error('Error code:', error.code);
+    console.error('Error status:', error.status);
+    console.error('Error statusText:', error.statusText);
+    console.error('Full error object:', JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
+    console.error('=== End Top Level Error Details ===');
+
     return Response.json(
       {
         message: 'AI 추천을 가져오는 중 오류가 발생했습니다.',
         error: error.message,
+        errorType: 'top_level_error',
+        errorDetails: {
+          message: error.message,
+          code: error.code,
+          status: error.status,
+          stack: error.stack,
+        },
       },
       { status: 500 }
     );
