@@ -5,7 +5,6 @@ import Image from 'next/image';
 
 export default function Home() {
   const [prompt, setPrompt] = useState('');
-  const [selectedModel, setSelectedModel] = useState('gemini-2.5-pro');
   const [recommendations, setRecommendations] = useState('');
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -14,33 +13,6 @@ export default function Home() {
   const [history, setHistory] = useState([]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
-  const [responseTime, setResponseTime] = useState(null);
-  const [expandedDescriptions, setExpandedDescriptions] = useState({});
-
-  // AI 모델 옵션
-  const modelOptions = [
-    {
-      value: 'gemini-2.5-pro',
-      label: 'Gemini 2.5 Pro',
-      description: '가장 정확하고 상세한 추천 (기본값)',
-      speed: '보통',
-      accuracy: '매우 높음',
-    },
-    {
-      value: 'gemini-2.5-flash',
-      label: 'Gemini 2.5 Flash',
-      description: '빠른 응답과 좋은 품질의 균형',
-      speed: '빠름',
-      accuracy: '높음',
-    },
-    {
-      value: 'gemini-1.5-flash',
-      label: 'Gemini 1.5 Flash',
-      description: '가장 빠른 응답 속도',
-      speed: '매우 빠름',
-      accuracy: '보통',
-    },
-  ];
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -69,28 +41,14 @@ export default function Home() {
     setStreamingBooks([]);
     setStatus('');
     setRecommendations('');
-    setResponseTime(null);
 
     try {
-      // 히스토리에서 모든 책 제목 수집
-      const excludedBooks = history.flatMap((item) => item.books.map((book) => book.title));
-
-      console.log('제외할 책들:', excludedBooks);
-
-      if (excludedBooks.length > 0) {
-        setStatus(`이미 추천된 ${excludedBooks.length}권의 책을 제외하고 새로운 책을 추천합니다...`);
-      }
-
       const response = await fetch('/api/recommend', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          prompt,
-          model: selectedModel,
-          excludedBooks: excludedBooks,
-        }),
+        body: JSON.stringify({ prompt }),
       });
 
       if (!response.ok) {
@@ -119,12 +77,6 @@ export default function Home() {
                 case 'recommendations':
                   setRecommendations(data.data);
                   break;
-                case 'recommendations_stream':
-                  setRecommendations((prev) => prev + data.data);
-                  break;
-                case 'response_time':
-                  setResponseTime(data.data);
-                  break;
                 case 'book':
                   console.log('Received book data:', data.data);
                   console.log('detailLink:', data.data.detailLink);
@@ -138,28 +90,16 @@ export default function Home() {
                   setBooks(data.data.books);
                   setLoading(false);
 
-                  // API에서 받은 responseTime 사용
-                  const finalResponseTime = data.data.responseTime || responseTime;
-                  setResponseTime(finalResponseTime);
-
                   // 히스토리에 추가
                   const historyItem = {
                     id: Date.now(),
                     prompt: prompt,
-                    model: selectedModel,
                     books: data.data.books,
                     timestamp: new Date().toLocaleString('ko-KR'),
-                    responseTime: finalResponseTime,
                   };
                   setHistory((prev) => [historyItem, ...prev.slice(0, 9)]); // 최대 10개만 유지
                   break;
                 case 'error':
-                  console.error('=== Frontend Error Details ===');
-                  console.error('Error message:', data.data);
-                  console.error('Error type:', data.errorType);
-                  console.error('Error details:', data.errorDetails);
-                  console.error('=== End Frontend Error Details ===');
-
                   setStatus(data.data);
                   setLoading(false);
                   break;
@@ -180,7 +120,6 @@ export default function Home() {
   // 히스토리 아이템 클릭 핸들러
   const handleHistoryClick = (historyItem) => {
     setPrompt(historyItem.prompt);
-    setSelectedModel(historyItem.model || 'gemini-2.5-pro');
     setBooks(historyItem.books);
     setStreamingBooks([]);
     setRecommendations('');
@@ -200,14 +139,6 @@ export default function Home() {
     if (window.confirm('모든 추천 히스토리를 삭제하시겠습니까?')) {
       setHistory([]);
     }
-  };
-
-  // 설명 더보기/접기 토글 함수
-  const toggleDescription = (bookIndex) => {
-    setExpandedDescriptions((prev) => ({
-      ...prev,
-      [bookIndex]: !prev[bookIndex],
-    }));
   };
 
   // 현재 표시할 책 목록 (스트리밍 중이면 streamingBooks, 완료되면 books)
@@ -331,14 +262,6 @@ export default function Home() {
                       <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1 pr-6">{item.prompt}</p>
                       <p className="text-xs text-gray-500 mb-2">
                         {item.books.length}권의 책 • {item.timestamp}
-                        {item.responseTime && (
-                          <span className="ml-2 text-blue-600">• AI 응답: {item.responseTime}ms</span>
-                        )}
-                        {item.model && (
-                          <span className="ml-2 text-purple-600">
-                            • {modelOptions.find((m) => m.value === item.model)?.label || item.model}
-                          </span>
-                        )}
                       </p>
                       <div className="flex flex-wrap gap-1">
                         {item.books.slice(0, 3).map((book, index) => (
@@ -365,52 +288,6 @@ export default function Home() {
             <div className="bg-white rounded-lg shadow-lg p-8 mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-6">도서 추천받기</h2>
               <form onSubmit={handleSubmit} className="space-y-6">
-                {/* AI 모델 선택 */}
-                <div>
-                  <label className="block text-base font-semibold text-gray-800 mb-3">AI 모델 선택</label>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {modelOptions.map((option) => (
-                      <div
-                        key={option.value}
-                        className={`relative border-2 rounded-lg p-4 cursor-pointer transition-all duration-200 ${
-                          selectedModel === option.value
-                            ? 'border-blue-500 bg-blue-50'
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                        onClick={() => setSelectedModel(option.value)}
-                      >
-                        <div className="flex items-start justify-between mb-2">
-                          <div className="flex items-center space-x-2">
-                            <input
-                              type="radio"
-                              name="model"
-                              value={option.value}
-                              checked={selectedModel === option.value}
-                              onChange={() => setSelectedModel(option.value)}
-                              className="text-blue-600 focus:ring-blue-500"
-                            />
-                            <span className="font-medium text-gray-900">{option.label}</span>
-                          </div>
-                          {selectedModel === option.value && (
-                            <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                              <path
-                                fillRule="evenodd"
-                                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                clipRule="evenodd"
-                              />
-                            </svg>
-                          )}
-                        </div>
-                        <p className="text-sm text-gray-600 mb-2">{option.description}</p>
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <span>속도: {option.speed}</span>
-                          <span>정확도: {option.accuracy}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
                 <div>
                   <label htmlFor="prompt" className="block text-base font-semibold text-gray-800 mb-3">
                     어떤 책을 찾고 계신가요?
@@ -439,16 +316,9 @@ export default function Home() {
             {/* 진행 상황 표시 */}
             {loading && status && !status.includes('오류') && !status.includes('문제') && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-8">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-                    <p className="text-blue-800 font-medium">{status}</p>
-                  </div>
-                  {responseTime && (
-                    <div className="text-sm text-blue-600 bg-blue-100 px-3 py-1 rounded-full">
-                      응답 시작: {responseTime}ms
-                    </div>
-                  )}
+                <div className="flex items-center space-x-3">
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+                  <p className="text-blue-800 font-medium">{status}</p>
                 </div>
               </div>
             )}
@@ -489,16 +359,9 @@ export default function Home() {
             {/* 추천 도서 목록 */}
             {displayBooks.length > 0 && (
               <div className="bg-white rounded-lg shadow-lg p-8">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-2xl font-bold text-gray-800">
-                    추천 도서 {loading && <span className="text-sm text-gray-500">(검색 중...)</span>}
-                  </h2>
-                  {responseTime && !loading && (
-                    <div className="text-sm text-gray-600 bg-gray-100 px-3 py-1 rounded-full">
-                      AI 응답 시작: {responseTime}ms
-                    </div>
-                  )}
-                </div>
+                <h2 className="text-2xl font-bold text-gray-800 mb-6">
+                  추천 도서 {loading && <span className="text-sm text-gray-500">(검색 중...)</span>}
+                </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                   {displayBooks.map((book, index) => (
                     <div key={index} className="bg-gray-50 rounded-lg p-4 hover:shadow-md transition-shadow">
@@ -548,7 +411,7 @@ export default function Home() {
                           <p className="text-sm text-gray-600 mb-2">{book.author}</p>
                           <p className="text-xs text-gray-500 mb-1">{book.publisher}</p>
                           <p className="text-xs text-gray-500 mb-1">{book.pubDate}</p>
-                          {book.page && <p className="text-xs text-gray-500 mb-1">{book.page}쪽</p>}
+
                           {book.isbn13 && <p className="text-xs text-gray-500 mb-1">{book.isbn13}</p>}
                           {book.price && (
                             <p className="text-sm font-medium text-blue-600">{book.price.toLocaleString()}원</p>
@@ -557,17 +420,7 @@ export default function Home() {
                       </div>
                       {book.description && (
                         <div className="mt-3">
-                          <p className={`text-sm text-gray-700 ${expandedDescriptions[index] ? '' : 'line-clamp-3'}`}>
-                            {book.description}
-                          </p>
-                          {book.description.length > 100 && (
-                            <button
-                              onClick={() => toggleDescription(index)}
-                              className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium transition-colors"
-                            >
-                              {expandedDescriptions[index] ? '접기' : '더보기'}
-                            </button>
-                          )}
+                          <p className="text-sm text-gray-700 line-clamp-3">{book.description}</p>
                         </div>
                       )}
                       {book.recommendationReason && (
@@ -669,14 +522,6 @@ export default function Home() {
                       <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1 pr-6">{item.prompt}</p>
                       <p className="text-xs text-gray-500 mb-2">
                         {item.books.length}권의 책 • {item.timestamp}
-                        {item.responseTime && (
-                          <span className="ml-2 text-blue-600">• AI 응답: {item.responseTime}ms</span>
-                        )}
-                        {item.model && (
-                          <span className="ml-2 text-purple-600">
-                            • {modelOptions.find((m) => m.value === item.model)?.label || item.model}
-                          </span>
-                        )}
                       </p>
                       <div className="flex flex-wrap gap-1">
                         {item.books.slice(0, 3).map((book, index) => (
