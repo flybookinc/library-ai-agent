@@ -31,6 +31,7 @@ async function findBookIdByIsbn(isbn) {
     // API 응답에서 book ID와 summary 정보 반환
     return {
       id: data.id || null,
+      page: data.page || null,
       hasSummary: data.hasBookSummary || false,
       detailLink: data.detailLink,
       summaryLink: data.summaryLink
@@ -47,8 +48,11 @@ async function findBookIdByIsbn(isbn) {
 function extractMainTitle(fullTitle) {
   if (!fullTitle) return '';
 
-  // "책 제목:" 패턴 제거
-  let mainTitle = fullTitle.replace(/^책\s*제목\s*[:：]\s*/, '').trim();
+  // 번호와 "책 제목:" 패턴 제거 (예: "1. 책 제목: 셔터 아일랜드" -> "셔터 아일랜드")
+  let mainTitle = fullTitle.replace(/^\d+\.\s*책\s*제목\s*[:：]\s*/, '').trim();
+
+  // "책 제목:" 패턴 제거 (번호가 없는 경우)
+  mainTitle = mainTitle.replace(/^책\s*제목\s*[:：]\s*/, '').trim();
 
   // 괄호로 구분된 부제 제거 (한글/영문 괄호 모두 처리)
   mainTitle = mainTitle.replace(/[\(（].*?[\)）]/g, '').trim();
@@ -64,6 +68,9 @@ function extractMainTitle(fullTitle) {
 
   // 물음표, 느낌표 등 특수문자 제거
   mainTitle = mainTitle.replace(/[?!？！]/g, '').trim();
+
+  // 대괄호 제거 (한글/영문 대괄호 모두 처리)
+  mainTitle = mainTitle.replace(/[\[\]【】]/g, '').trim();
 
   // 연속된 공백을 하나로 정리
   mainTitle = mainTitle.replace(/\s+/g, ' ').trim();
@@ -115,8 +122,9 @@ async function searchBooksOnAladin(bookTitle) {
       publisher: book.publisher,
       pubDate: book.pubDate,
       price: book.priceStandard,
-      detailLink: bookInfo.detailLink,
-      summaryLink: bookInfo.summaryLink,
+      page: bookInfo?.page,
+      detailLink: bookInfo?.detailLink,
+      summaryLink: bookInfo?.summaryLink,
     };
 
     console.log(`Book data for "${book.title}":`, {
@@ -154,7 +162,7 @@ export async function POST(request) {
             encoder.encode(sendStreamData({ type: 'status', data: 'AI가 책을 추천하고 있습니다...' }))
           );
 
-          const model = genAI.getGenerativeModel({ model: 'gemini-2.5-pro' });
+          const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
           // 이미 추천된 책들을 추적하기 위한 Set
           const recommendedBooks = new Set();
@@ -194,7 +202,7 @@ export async function POST(request) {
 
           // 추천 텍스트 전송
           controller.enqueue(
-            encoder.encode(sendStreamData({ type: 'status', data: '도서 정보를 검색하고 있습니다...' }))
+            encoder.encode(sendStreamData({ type: 'status', data: '플라이북 AI가 질문에 맞는 책을 찾고 있어요...' }))
           );
 
           let result;

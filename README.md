@@ -9,6 +9,8 @@ Google Gemini AI를 활용한 맞춤형 도서추천 애플리케이션입니다
 - Aladin API를 통한 상세 도서 정보 검색
 - ISBN 기반 플라이북 데이터베이스 연동
 - 책 요약 링크 제공 (m.flybook.kr/book/{id}/summary)
+- 서초구립도서관 추천 검색어 API 연동
+- 추천 검색어를 통한 빠른 검색
 - 반응형 웹 디자인
 - 실시간 추천 결과 표시
 
@@ -72,19 +74,42 @@ bun dev
 src/
 ├── app/
 │   ├── api/
-│   │   └── recommend/
-│   │       └── route.js      # 도서 추천 API
+│   │   ├── recommend/
+│   │   │   └── route.js      # 도서 추천 API
+│   │   └── recommend-keywords/
+│   │       └── route.js      # 추천 검색어 API
 │   ├── globals.css           # 전역 스타일
 │   ├── layout.js             # 루트 레이아웃
 │   └── page.js               # 메인 페이지
-└── ...
+├── components/
+│   ├── RecommendKeywords.js  # 추천 검색어 컴포넌트
+│   └── TypingAnimation.js    # 타이핑 애니메이션 컴포넌트
+└── lib/
+    └── recommendKeywords.js  # 추천 검색어 서비스
 ```
 
 ## 사용 방법
 
 1. 메인 페이지에서 원하는 도서 유형이나 주제를 입력
-2. "도서 추천받기" 버튼 클릭
-3. AI가 추천하는 5권의 도서 목록 확인
+2. 추천 검색어를 클릭하여 빠르게 검색하거나 직접 입력
+3. "도서 추천받기" 버튼 클릭
+4. AI가 추천하는 도서 목록 확인
+
+## API 엔드포인트
+
+### 추천 검색어 API
+
+- **POST** `/api/recommend-keywords`
+
+  - 요청 본문: `{ "libCode": "111377" }`
+  - 서초구립도서관 추천 검색어 목록을 가져옵니다
+
+- **GET** `/api/recommend-keywords`
+  - 기본 도서관 코드(111377)로 추천 검색어를 가져옵니다
+
+### 테스트 페이지
+
+- `/test-recommend-keywords` - 추천 검색어 API 테스트 페이지
 
 ## 배포
 

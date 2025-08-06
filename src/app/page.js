@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
+import TypingAnimation from '../components/TypingAnimation';
+import RecommendKeywords from '../components/RecommendKeywords';
 
 export default function Home() {
   const [prompt, setPrompt] = useState('');
@@ -13,6 +15,10 @@ export default function Home() {
   const [history, setHistory] = useState([]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [expandedDescriptions, setExpandedDescriptions] = useState({});
+  const [recommendMent, setRecommendMent] = useState('');
+  const [mentLoading, setMentLoading] = useState(false);
+  const [mentKey, setMentKey] = useState(0);
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -32,30 +38,95 @@ export default function Home() {
     localStorage.setItem('bookRecommendationHistory', JSON.stringify(history));
   }, [history]);
 
+  const handleKeywordClick = (keyword) => {
+    setPrompt(keyword);
+    // 추천 검색어 클릭 시 바로 도서 추천 실행
+    setTimeout(() => {
+      handleSubmit({ preventDefault: () => {} });
+    }, 100);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!prompt.trim()) return;
 
     setLoading(true);
+    setMentLoading(true);
     setBooks([]);
     setStreamingBooks([]);
     setStatus('');
     setRecommendations('');
+    setRecommendMent('');
+    setMentKey((prev) => prev + 1); // 타이핑 애니메이션 재시작
 
     try {
-      const response = await fetch('/api/recommend', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ prompt }),
-      });
+      // 추천맨트와 책 추천 API를 병렬로 호출
+      const [mentResponse, bookResponse] = await Promise.all([
+        fetch('/api/recommend-ment', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ prompt }),
+        }),
+        fetch('/api/recommend', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ prompt }),
+        }),
+      ]);
 
-      if (!response.ok) {
+      // 추천맨트 스트림 처리
+      if (mentResponse.ok) {
+        const mentReader = mentResponse.body.getReader();
+        const mentDecoder = new TextDecoder();
+
+        const processMentStream = async () => {
+          while (true) {
+            const { done, value } = await mentReader.read();
+            if (done) break;
+
+            const chunk = mentDecoder.decode(value);
+            const lines = chunk.split('\n');
+
+            for (const line of lines) {
+              if (line.startsWith('data: ')) {
+                try {
+                  const data = JSON.parse(line.slice(6));
+
+                  switch (data.type) {
+                    case 'ment':
+                      setRecommendMent(data.data);
+                      setMentKey((prev) => prev + 1);
+                      break;
+                    case 'complete':
+                      setMentLoading(false);
+                      break;
+                    case 'error':
+                      setStatus(data.data);
+                      setMentLoading(false);
+                      break;
+                  }
+                } catch (error) {
+                  console.error('JSON 파싱 오류:', error);
+                }
+              }
+            }
+          }
+        };
+
+        // 백그라운드에서 추천맨트 스트림 처리
+        processMentStream();
+      }
+
+      // 책 추천 스트림 처리
+      if (!bookResponse.ok) {
         throw new Error('API 요청에 실패했습니다.');
       }
 
-      const reader = response.body.getReader();
+      const reader = bookResponse.body.getReader();
       const decoder = new TextDecoder();
 
       while (true) {
@@ -95,6 +166,7 @@ export default function Home() {
                     id: Date.now(),
                     prompt: prompt,
                     books: data.data.books,
+                    ment: recommendMent,
                     timestamp: new Date().toLocaleString('ko-KR'),
                   };
                   setHistory((prev) => [historyItem, ...prev.slice(0, 9)]); // 최대 10개만 유지
@@ -114,6 +186,7 @@ export default function Home() {
       console.error('Error:', error);
       setStatus('추천을 가져오는 중 오류가 발생했습니다.');
       setLoading(false);
+      setMentLoading(false);
     }
   };
 
@@ -125,6 +198,9 @@ export default function Home() {
     setRecommendations('');
     setStatus('');
     setLoading(false);
+    setRecommendMent(historyItem.ment || '');
+    setMentLoading(false);
+    setMentKey((prev) => prev + 1); // 타이핑 애니메이션 재시작
     setShowHistoryModal(false); // 모바일에서 모달 닫기
   };
 
@@ -139,6 +215,14 @@ export default function Home() {
     if (window.confirm('모든 추천 히스토리를 삭제하시겠습니까?')) {
       setHistory([]);
     }
+  };
+
+  // 설명 더보기/접기 토글 함수
+  const toggleDescription = (bookIndex) => {
+    setExpandedDescriptions((prev) => ({
+      ...prev,
+      [bookIndex]: !prev[bookIndex],
+    }));
   };
 
   // 현재 표시할 책 목록 (스트리밍 중이면 streamingBooks, 완료되면 books)
@@ -260,6 +344,7 @@ export default function Home() {
                         </svg>
                       </button>
                       <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1 pr-6">{item.prompt}</p>
+                      {item.ment && <p className="text-xs text-blue-600 mb-1 pr-6 line-clamp-1">{item.ment}</p>}
                       <p className="text-xs text-gray-500 mb-2">
                         {item.books.length}권의 책 • {item.timestamp}
                       </p>
@@ -292,15 +377,20 @@ export default function Home() {
                   <label htmlFor="prompt" className="block text-base font-semibold text-gray-800 mb-3">
                     어떤 책을 찾고 계신가요?
                   </label>
-                  <textarea
+                  <input
+                    type="text"
                     id="prompt"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder="예: 자기계발서 중에서 시간관리에 관한 책을 추천해주세요"
-                    className="w-full p-6 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:outline-none resize-none text-lg leading-relaxed font-medium placeholder-gray-400 text-gray-900 shadow-sm transition-all duration-200 hover:border-gray-300"
-                    rows={4}
+                    className="w-full p-6 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:outline-none text-lg leading-relaxed font-medium placeholder-gray-400 text-gray-900 shadow-sm transition-all duration-200 hover:border-gray-300"
                     disabled={loading}
                   />
+                </div>
+
+                {/* 추천 검색어 섹션 */}
+                <div className="mt-6">
+                  <RecommendKeywords onKeywordClick={handleKeywordClick} />
                 </div>
 
                 <button
@@ -312,6 +402,33 @@ export default function Home() {
                 </button>
               </form>
             </div>
+
+            {/* 추천맨트 표시 */}
+            {recommendMent && (
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-6 mb-8">
+                <div className="flex items-start space-x-3">
+                  <div className="flex-shrink-0">
+                    <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                      />
+                    </svg>
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-lg font-semibold text-blue-800 mb-2">AI 추천맨트</h3>
+                    <TypingAnimation
+                      key={mentKey}
+                      text={recommendMent}
+                      speed={30}
+                      className="text-gray-700 leading-relaxed"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 진행 상황 표시 */}
             {loading && status && !status.includes('오류') && !status.includes('문제') && (
@@ -411,6 +528,7 @@ export default function Home() {
                           <p className="text-sm text-gray-600 mb-2">{book.author}</p>
                           <p className="text-xs text-gray-500 mb-1">{book.publisher}</p>
                           <p className="text-xs text-gray-500 mb-1">{book.pubDate}</p>
+                          {book.page && <p className="text-xs text-gray-500 mb-1">{book.page}쪽</p>}
 
                           {book.isbn13 && <p className="text-xs text-gray-500 mb-1">{book.isbn13}</p>}
                           {book.price && (
@@ -420,7 +538,17 @@ export default function Home() {
                       </div>
                       {book.description && (
                         <div className="mt-3">
-                          <p className="text-sm text-gray-700 line-clamp-3">{book.description}</p>
+                          <p className={`text-sm text-gray-700 ${expandedDescriptions[index] ? '' : 'line-clamp-3'}`}>
+                            {book.description}
+                          </p>
+                          {book.description.length > 100 && (
+                            <button
+                              onClick={() => toggleDescription(index)}
+                              className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium transition-colors"
+                            >
+                              {expandedDescriptions[index] ? '접기' : '더보기'}
+                            </button>
+                          )}
                         </div>
                       )}
                       {book.recommendationReason && (
@@ -457,11 +585,14 @@ export default function Home() {
             )}
 
             {/* 텍스트 형태의 추천 결과 */}
-            {recommendations && displayBooks.length === 0 && (
+            {!loading && recommendations && displayBooks.length === 0 && (
               <div className="bg-white rounded-lg shadow-lg p-8">
                 <h2 className="text-2xl font-bold text-gray-800 mb-6">추천 도서</h2>
                 <div className="prose max-w-none">
-                  <div className="whitespace-pre-wrap text-gray-700 leading-relaxed">{recommendations}</div>
+                  <div className="text-center py-8">
+                    <p className="text-gray-600 text-lg">죄송합니다. 현재 추천할 책이 없습니다.</p>
+                    <p className="text-gray-500 mt-2">다른 검색어로 다시 시도해보세요.</p>
+                  </div>
                 </div>
               </div>
             )}
@@ -520,6 +651,7 @@ export default function Home() {
                         </svg>
                       </button>
                       <p className="text-sm font-medium text-gray-900 line-clamp-2 mb-1 pr-6">{item.prompt}</p>
+                      {item.ment && <p className="text-xs text-blue-600 mb-1 pr-6 line-clamp-1">{item.ment}</p>}
                       <p className="text-xs text-gray-500 mb-2">
                         {item.books.length}권의 책 • {item.timestamp}
                       </p>
