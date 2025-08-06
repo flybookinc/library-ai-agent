@@ -14,7 +14,7 @@ export default function RecommendKeywords({ onKeywordClick }) {
 
   useEffect(() => {
     loadRecommendKeywords();
-  }, []);
+  }, []); // 빈 의존성 배열로 한 번만 로드
 
   const loadRecommendKeywords = async () => {
     try {

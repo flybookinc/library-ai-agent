@@ -40,10 +40,7 @@ export default function Home() {
 
   const handleKeywordClick = (keyword) => {
     setPrompt(keyword);
-    // 추천 검색어 클릭 시 바로 도서 추천 실행
-    setTimeout(() => {
-      handleSubmit({ preventDefault: () => {} });
-    }, 100);
+    // 추천 검색어 클릭 시 입력창에만 설정하고 자동 검색은 하지 않음
   };
 
   const handleSubmit = async (e) => {
@@ -372,7 +369,15 @@ export default function Home() {
           <div className="flex-1 max-w-4xl">
             <div className="bg-white rounded-lg shadow-lg p-8 mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-6">도서 추천받기</h2>
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault(); // form 기본 제출 동작 방지
+                  if (prompt.trim()) {
+                    handleSubmit(e);
+                  }
+                }}
+                className="space-y-6"
+              >
                 <div>
                   <label htmlFor="prompt" className="block text-base font-semibold text-gray-800 mb-3">
                     어떤 책을 찾고 계신가요?
@@ -382,6 +387,14 @@ export default function Home() {
                     id="prompt"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault(); // 기본 엔터키 동작 방지
+                        if (prompt.trim()) {
+                          handleSubmit(e);
+                        }
+                      }
+                    }}
                     placeholder="예: 자기계발서 중에서 시간관리에 관한 책을 추천해주세요"
                     className="w-full p-6 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:outline-none text-lg leading-relaxed font-medium placeholder-gray-400 text-gray-900 shadow-sm transition-all duration-200 hover:border-gray-300"
                     disabled={loading}
