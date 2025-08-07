@@ -230,7 +230,7 @@ export async function POST(request) {
 
           // 추천 텍스트 전송
           controller.enqueue(
-            encoder.encode(sendStreamData({ type: 'status', data: '플라이북 AI가 질문에 맞는 책을 찾고 있어요...' }))
+            encoder.encode(sendStreamData({ type: 'status', data: '지금 열심히 책을 찾고 있어요...' }))
           );
 
           let result;
@@ -554,14 +554,14 @@ export async function POST(request) {
             }
 
             // 진행 상황 업데이트
-            controller.enqueue(
-              encoder.encode(
-                sendStreamData({
-                  type: 'status',
-                  data: `${validBookCount + 1}번째 유효한 도서 정보를 검색하고 있습니다...`,
-                })
-              )
-            );
+            // controller.enqueue(
+            //   encoder.encode(
+            //     sendStreamData({
+            //       type: 'status',
+            //       data: `${validBookCount + 1}번째 유효한 도서 정보를 검색하고 있습니다...`,
+            //     })
+            //   )
+            // );
 
             // 제목에서 특수문자 제거 및 정리
             const cleanedTitle = extractMainTitle(title);

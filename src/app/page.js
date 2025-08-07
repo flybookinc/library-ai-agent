@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import TypingAnimation from '../components/TypingAnimation';
 import RecommendKeywords from '../components/RecommendKeywords';
+import Logo from '../components/Logo';
 
 export default function Home() {
   const [prompt, setPrompt] = useState('');
@@ -20,6 +21,7 @@ export default function Home() {
   const [mentLoading, setMentLoading] = useState(false);
   const [mentKey, setMentKey] = useState(0);
   const [windowWidth, setWindowWidth] = useState(0);
+  const [showProgressAfterMent, setShowProgressAfterMent] = useState(false);
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -73,7 +75,7 @@ export default function Home() {
     setStatus('');
     setRecommendations('');
     setRecommendMent('');
-    setMentKey((prev) => prev + 1); // 타이핑 애니메이션 재시작
+    setShowProgressAfterMent(false);
 
     try {
       // 추천맨트와 책 추천 API를 병렬로 호출
@@ -217,6 +219,7 @@ export default function Home() {
     setRecommendMent(historyItem.ment || '');
     setMentLoading(false);
     setMentKey((prev) => prev + 1); // 타이핑 애니메이션 재시작
+    setShowProgressAfterMent(false);
     setShowHistoryModal(false); // 모바일에서 모달 닫기
   };
 
@@ -244,59 +247,20 @@ export default function Home() {
   // 현재 표시할 책 목록 (스트리밍 중이면 streamingBooks, 완료되면 books)
   const displayBooks = loading ? streamingBooks : books;
 
+  // TypingAnimation 완료 콜백 메모이제이션
+  const handleTypingComplete = useCallback(() => {
+    setShowProgressAfterMent(true);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div className="min-h-screen bg-gradient-to-br from-[#07031e] via-[#07031e] to-[#59ffc3]/40">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b">
+      <header className="shadow-sm">
         <div className="container mx-auto px-4 py-6">
           <div className="flex justify-center items-center">
-            <svg
-              width="307"
-              height="33"
-              viewBox="0 0 307 33"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-8 w-auto"
-            >
-              <path
-                d="M17.6436 12.2016L19.3713 7.45765H33.5374L36.2388 0.0366211H11.6257L0 31.9756H10.447L15.091 19.2151H29.2351L31.7901 12.2016H17.6436Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M132.985 16.0281C132.985 10.9864 134.391 7.05988 137.2 4.25106C140.009 1.44225 143.921 0.0366211 148.935 0.0366211C153.95 0.0366211 158.038 1.41541 160.817 4.17542C163.599 6.93542 164.988 10.8009 164.988 15.7743C164.988 19.3835 164.38 22.3436 163.165 24.6546C161.95 26.9656 160.193 28.7641 157.899 30.0478C155.602 31.3338 152.74 31.9756 149.314 31.9756C145.887 31.9756 142.947 31.4217 140.665 30.3113C138.383 29.201 136.531 27.4464 135.113 25.0451C133.696 22.6438 132.985 19.6373 132.985 16.0281ZM142.53 16.0696C142.53 19.1883 143.11 21.4285 144.267 22.7902C145.426 24.1519 147.003 24.8328 148.996 24.8328C150.99 24.8328 152.635 24.1666 153.758 22.8317C154.88 21.4969 155.444 19.1029 155.444 15.6474C155.444 12.741 154.858 10.6154 153.684 9.27326C152.511 7.93108 150.919 7.26243 148.911 7.26243C146.903 7.26243 145.441 7.94328 144.277 9.30498C143.11 10.6667 142.527 12.9215 142.527 16.0671L142.53 16.0696Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M168.927 16.0281C168.927 10.9864 170.332 7.05988 173.141 4.25106C175.95 1.44225 179.862 0.0366211 184.877 0.0366211C189.891 0.0366211 193.979 1.41541 196.759 4.17542C199.54 6.93542 200.929 10.8009 200.929 15.7743C200.929 19.3835 200.321 22.3436 199.106 24.6546C197.891 26.9656 196.134 28.7641 193.84 30.0478C191.544 31.3338 188.681 31.9756 185.255 31.9756C181.829 31.9756 178.888 31.4217 176.606 30.3113C174.325 29.201 172.472 27.4464 171.055 25.0451C169.637 22.6438 168.927 19.6373 168.927 16.0281ZM178.471 16.0696C178.471 19.1883 179.051 21.4285 180.208 22.7902C181.367 24.1519 182.944 24.8328 184.938 24.8328C186.931 24.8328 188.576 24.1666 189.699 22.8317C190.821 21.4969 191.385 19.1029 191.385 15.6474C191.385 12.741 190.799 10.6154 189.625 9.27326C188.452 7.93108 186.861 7.26243 184.852 7.26243C182.844 7.26243 181.382 7.94328 180.218 9.30498C179.051 10.6667 178.468 12.9215 178.468 16.0671L178.471 16.0696Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M205.786 0.0366211H215.654V12.1065L225.991 0.0366211H239.118L227.463 12.0918L239.64 31.9756H227.487L220.752 18.8393L215.654 24.1812V31.9756H205.786V0.0366211Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M100.519 0.0366211H118.995C122.075 0.0366211 124.439 0.798003 126.087 2.32321C127.734 3.84841 128.559 5.73722 128.559 7.9872C128.559 9.87602 127.971 11.494 126.794 12.8459C126.011 13.7464 124.864 14.4589 123.351 14.9812C125.645 15.5327 127.334 16.482 128.417 17.8242C129.498 19.1688 130.04 20.855 130.04 22.8903C130.04 24.5473 129.654 26.0359 128.886 27.3561C128.117 28.6787 127.063 29.7232 125.728 30.4943C124.901 30.9726 123.651 31.3216 121.98 31.5412C119.756 31.8316 118.282 31.9781 117.558 31.9781H100.519V0.0366211ZM110.476 12.5653H114.768C116.308 12.5653 117.38 12.2993 117.982 11.7697C118.585 11.2402 118.888 10.4739 118.888 9.47092C118.888 8.54116 118.588 7.81394 117.982 7.29171C117.38 6.76948 116.33 6.50837 114.834 6.50837H110.478V12.5653H110.476ZM110.476 25.1159H115.508C117.206 25.1159 118.404 24.8157 119.102 24.2105C119.8 23.6077 120.149 22.7975 120.149 21.7824C120.149 20.838 119.805 20.079 119.115 19.5055C118.424 18.9321 117.216 18.6441 115.486 18.6441H110.476V25.1159Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M46.3955 23.5784L54.9635 0.0366211H44.5604L32.9347 31.9756H58.4019L61.4572 23.5784H46.3955Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M61.3253 0.106934H72.2385L78.6443 10.8346L85.0648 0.106934H95.9194L83.5567 18.5875V31.9044H73.71V18.5875L61.3253 0.106934Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M277.248 26.7167H266.022L264.463 32H254.367L266.393 0H277.18L289.205 32H278.851L277.25 26.7167H277.248ZM275.196 19.7984L271.664 8.29467L268.17 19.7984H275.198H275.196Z"
-                fill="#2157E4"
-              ></path>
-              <path
-                d="M306.832 6.91588V0H304.541H294.63H292.339V6.91588H294.63V25.0866H292.339V32H294.63H304.541H306.832V25.0866H304.541V6.91588H306.832Z"
-                fill="#2157E4"
-              ></path>
-            </svg>
+            <Logo fill="#FFFFFF" />
           </div>
-          <p className="text-center text-lg text-gray-600 mt-2">당신에게 딱 맞는 📚을 추천해드립니다</p>
+          <p className="text-center text-lg text-white mt-2">당신에게 딱 맞는 📚을 추천해드립니다</p>
         </div>
       </header>
 
@@ -386,8 +350,8 @@ export default function Home() {
 
           {/* 메인 콘텐츠 */}
           <div className="flex-1 max-w-4xl">
-            <div className="bg-white rounded-lg shadow-lg p-4 md:p-8 mb-8">
-              <h2 className="text-2xl font-bold text-gray-800 mb-6">도서 추천받기</h2>
+            <div className="bg-white rounded-lg shadow-lg p-4 md:p-8 mb-8 border border-[#59ffc3]">
+              <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">어떤 책을 찾고 계신가요?</h2>
               <form
                 onSubmit={(e) => {
                   e.preventDefault(); // form 기본 제출 동작 방지
@@ -398,9 +362,6 @@ export default function Home() {
                 className="space-y-6"
               >
                 <div>
-                  <label htmlFor="prompt" className="block text-base font-semibold text-gray-800 mb-3">
-                    어떤 책을 찾고 계신가요?
-                  </label>
                   <input
                     type="text"
                     id="prompt"
@@ -414,8 +375,8 @@ export default function Home() {
                         }
                       }
                     }}
-                    placeholder="예: 자기계발서 중에서 시간관리에 관한 책을 추천해주세요"
-                    className="w-full p-6 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-blue-500 focus:outline-none text-lg leading-relaxed font-medium placeholder-gray-400 text-gray-900 shadow-sm transition-all duration-200 hover:border-gray-300"
+                    placeholder="예: 사랑에 빠진 사람이 읽으면 좋은 책 추천해 주세요."
+                    className="w-full p-6 border-2 border-gray-200 rounded-xl focus:ring-4 focus:ring-blue-100 focus:border-[#59ffc3] focus:outline-none text-lg leading-relaxed font-medium placeholder-gray-400 text-gray-900 shadow-sm transition-all duration-200 hover:border-gray-300"
                     disabled={loading}
                   />
                 </div>
@@ -428,9 +389,15 @@ export default function Home() {
                 <button
                   type="submit"
                   disabled={loading || !prompt.trim()}
-                  className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium transition-colors"
+                  className="w-full bg-[#07031e] text-[#59ffc3] py-3 px-6 rounded-lg disabled:bg-gray-400 disabled:text-white disabled:cursor-not-allowed font-bold transition-colors"
                 >
-                  {loading ? '추천 도서를 찾는 중...' : '도서 추천받기'}
+                  {loading ? (
+                    <div className="flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2"></div>
+                    </div>
+                  ) : (
+                    '도서 추천받기'
+                  )}
                 </button>
               </form>
             </div>
@@ -450,12 +417,13 @@ export default function Home() {
                     </svg>
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-blue-800 mb-2">AI 추천맨트</h3>
+                    <h3 className="text-lg font-semibold text-blue-800 mb-2">FLYBOOK AI</h3>
                     <TypingAnimation
                       key={mentKey}
                       text={recommendMent}
                       speed={30}
                       className="text-gray-700 leading-relaxed"
+                      onComplete={handleTypingComplete}
                     />
                   </div>
                 </div>
@@ -463,11 +431,11 @@ export default function Home() {
             )}
 
             {/* 진행 상황 표시 */}
-            {loading && status && !status.includes('오류') && !status.includes('문제') && (
+            {loading && status && !status.includes('오류') && !status.includes('문제') && showProgressAfterMent && (
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-8">
-                <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-3 justify-center">
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
-                  <p className="text-blue-800 font-medium">{status}</p>
+                  <p className="text-blue-800 font-medium text-center">{status}</p>
                 </div>
               </div>
             )}
