@@ -72,6 +72,9 @@ function extractMainTitle(fullTitle) {
   // 대괄호 제거 (한글/영문 대괄호 모두 처리)
   mainTitle = mainTitle.replace(/[\[\]【】]/g, '').trim();
 
+  // 《》 특수문자 제거
+  mainTitle = mainTitle.replace(/[《》]/g, '').trim();
+
   // 연속된 공백을 하나로 정리
   mainTitle = mainTitle.replace(/\s+/g, ' ').trim();
 
