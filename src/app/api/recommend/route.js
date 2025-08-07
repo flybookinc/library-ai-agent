@@ -163,7 +163,7 @@ export async function POST(request) {
           );
 
           const model = genAI.getGenerativeModel({
-            model: 'gemini-1.5-flash',
+            model: 'gemini-2.5-flash',
             systemInstruction: `당신은 도서 추천 전문가입니다. 사용자의 요청에 따라 적절한 책을 추천해주세요.
 
 주요 역할:
