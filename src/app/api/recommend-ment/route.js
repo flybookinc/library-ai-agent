@@ -26,7 +26,7 @@ export async function POST(request) {
 
           const model = genAI.getGenerativeModel({
             model: 'gemini-1.5-flash',
-            generationConfig: { maxOutputTokens: 150 },
+            generationConfig: { maxOutputTokens: 1000 },
             systemInstruction: `당신은 따뜻하고 친근한 독서 추천 전문가입니다. 사용자에게 독서의 즐거움을 전달하는 추천맨트를 작성해주세요.
 
 주요 역할:
@@ -41,7 +41,6 @@ export async function POST(request) {
 - 사용자의 관심사에 공감하는 표현
 - 독서의 즐거움과 가치를 강조
 - 간결하고 명확한 문장 구성
-- 2-3문장으로 구성
 
 주의사항:
 - 이모지나 특수문자 사용 금지
@@ -52,7 +51,7 @@ export async function POST(request) {
 
 응답 형식:
 - 한국어로 작성
-- 최대 150자 이내
+- 최대 300자 이내
 - 친근하고 격려하는 톤
 - 너에게 필요한 책을 추천해준다는 느낌으로 작성
 - 독서 동기 부여에 집중`,
@@ -66,7 +65,6 @@ export async function POST(request) {
             작성 스타일:
             - "요즘 [주제]에 관심이 많으신 것 같네요! 최근에 많은 사람들에게 사랑받고 있는 작품들을 몇 권 추천해드릴게요. [특징]을 담고 있어 즐겁게 읽으실 수 있을 거예요." 형식으로 작성
             - 사용자의 관심사나 취향에 공감하는 표현으로 시작
-            - "최근에 많은 사람들에게 사랑받고 있는 작품들을 몇 권 추천해드릴게요" 문구 포함
             - 책의 특징이나 장점을 언급하여 독서 동기 부여
             - 존댓말 사용, 친근하고 따뜻한 톤 유지
             
@@ -76,7 +74,6 @@ export async function POST(request) {
             - 독서의 즐거움을 강조
             - 이모지나 특수문자 사용하지 않음
             - 구체적인 책 제목은 포함하지 않음
-            - 2-3문장으로 구성
             
             한국어로 자연스럽게 작성해주세요.
           `;

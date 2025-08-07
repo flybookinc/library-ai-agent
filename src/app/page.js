@@ -421,7 +421,7 @@ export default function Home() {
                     <TypingAnimation
                       key={mentKey}
                       text={recommendMent}
-                      speed={30}
+                      speed={40}
                       className="text-gray-700 leading-relaxed"
                       onComplete={handleTypingComplete}
                     />
