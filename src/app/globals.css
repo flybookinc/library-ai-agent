@@ -50,3 +50,45 @@ body {
 .scrollbar-hide::-webkit-scrollbar {
   display: none; /* Chrome, Safari and Opera */
 }
+
+/* Swiper 커스텀 스타일 */
+.recommend-keywords-swiper {
+  padding: 4px 0;
+  overflow: hidden;
+  cursor: grab;
+  width: 100%;
+  touch-action: pan-x;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+.recommend-keywords-swiper:active {
+  cursor: grabbing;
+}
+
+.recommend-keywords-swiper .swiper-slide {
+  width: auto !important;
+  flex-shrink: 0;
+  touch-action: pan-x;
+}
+
+.recommend-keywords-swiper .swiper-wrapper {
+  align-items: center;
+  display: flex;
+  transition-timing-function: ease-out;
+  width: max-content;
+  touch-action: pan-x;
+}
+
+.recommend-keywords-swiper .swiper-slide div {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

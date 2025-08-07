@@ -1,16 +1,23 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { FreeMode } from 'swiper/modules';
 import { getRecommendKeywordsDefault } from '@/lib/recommendKeywords';
+
+// Swiper CSS
+import 'swiper/css';
+import 'swiper/css/free-mode';
 
 export default function RecommendKeywords({ onKeywordClick }) {
   const [keywords, setKeywords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [scrollLeft, setScrollLeft] = useState(0);
-  const scrollContainerRef = useRef(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    loadRecommendKeywords();
+  }, []); // 빈 의존성 배열로 한 번만 로드
 
   useEffect(() => {
     loadRecommendKeywords();
@@ -22,7 +29,6 @@ export default function RecommendKeywords({ onKeywordClick }) {
       setError(null);
 
       const keywordsArray = await getRecommendKeywordsDefault();
-      console.log('로드된 추천 검색어:', keywordsArray);
 
       // 추천 검색어 순서를 랜덤으로 섞기 (Fisher-Yates 알고리즘)
       const shuffledKeywords = [...keywordsArray];
@@ -30,7 +36,6 @@ export default function RecommendKeywords({ onKeywordClick }) {
         const j = Math.floor(Math.random() * (i + 1));
         [shuffledKeywords[i], shuffledKeywords[j]] = [shuffledKeywords[j], shuffledKeywords[i]];
       }
-      console.log('랜덤 섞인 추천 검색어:', shuffledKeywords);
 
       setKeywords(shuffledKeywords);
     } catch (err) {
@@ -45,48 +50,6 @@ export default function RecommendKeywords({ onKeywordClick }) {
     if (onKeywordClick && typeof onKeywordClick === 'function') {
       onKeywordClick(keyword);
     }
-  };
-
-  // 드래그 스크롤 이벤트 핸들러들
-  const handleMouseDown = (e) => {
-    setIsDragging(true);
-    setStartX(e.pageX - scrollContainerRef.current.offsetLeft);
-    setScrollLeft(scrollContainerRef.current.scrollLeft);
-  };
-
-  const handleMouseLeave = () => {
-    setIsDragging(false);
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  const handleMouseMove = (e) => {
-    if (!isDragging) return;
-    e.preventDefault();
-    const x = e.pageX - scrollContainerRef.current.offsetLeft;
-    const walk = (x - startX) * 2; // 스크롤 속도 조절
-    scrollContainerRef.current.scrollLeft = scrollLeft - walk;
-  };
-
-  // 터치 이벤트 핸들러들
-  const handleTouchStart = (e) => {
-    setIsDragging(true);
-    setStartX(e.touches[0].pageX - scrollContainerRef.current.offsetLeft);
-    setScrollLeft(scrollContainerRef.current.scrollLeft);
-  };
-
-  const handleTouchEnd = () => {
-    setIsDragging(false);
-  };
-
-  const handleTouchMove = (e) => {
-    if (!isDragging) return;
-    e.preventDefault();
-    const x = e.touches[0].pageX - scrollContainerRef.current.offsetLeft;
-    const walk = (x - startX) * 2; // 스크롤 속도 조절
-    scrollContainerRef.current.scrollLeft = scrollLeft - walk;
   };
 
   if (loading) {
@@ -121,34 +84,32 @@ export default function RecommendKeywords({ onKeywordClick }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" ref={containerRef}>
       <h3 className="text-lg font-semibold text-gray-800 mb-4">추천 검색어</h3>
       <div className="relative">
-        <div
-          ref={scrollContainerRef}
-          className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide cursor-grab active:cursor-grabbing select-none"
-          onMouseDown={handleMouseDown}
-          onMouseLeave={handleMouseLeave}
-          onMouseUp={handleMouseUp}
-          onMouseMove={handleMouseMove}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          onTouchMove={handleTouchMove}
+        <Swiper
+          slidesPerView="auto"
+          spaceBetween={8}
+          freeMode={true}
+          modules={[FreeMode]}
+          className="recommend-keywords-swiper"
+          allowTouchMove={true}
+          grabCursor={true}
+          allowSlideNext={true}
+          allowSlidePrev={true}
         >
           {keywords.map((keyword, index) => (
-            <button
-              key={index}
-              onClick={() => handleKeywordClick(keyword)}
-              className="px-4 py-2 bg-gray-100 hover:bg-blue-100 text-gray-700 hover:text-blue-700 rounded-lg text-sm font-medium transition-colors duration-200 border border-gray-200 hover:border-blue-300 whitespace-nowrap flex-shrink-0 min-w-max"
-              title={keyword}
-            >
-              {keyword}
-            </button>
+            <SwiperSlide key={index} style={{ width: 'auto' }}>
+              <div
+                onClick={() => handleKeywordClick(keyword)}
+                className="px-4 py-2 bg-gray-100 hover:bg-blue-100 text-gray-700 hover:text-blue-700 rounded-lg text-sm font-medium transition-colors duration-200 border border-gray-200 hover:border-blue-300 whitespace-nowrap cursor-pointer"
+                title={keyword}
+              >
+                {keyword}
+              </div>
+            </SwiperSlide>
           ))}
-        </div>
-        {/* 스크롤 그라데이션 효과 */}
-        <div className="absolute top-0 right-0 w-8 h-full bg-gradient-to-l from-blue-50 to-transparent pointer-events-none"></div>
-        <div className="absolute top-0 left-0 w-8 h-full bg-gradient-to-r from-blue-50 to-transparent pointer-events-none"></div>
+        </Swiper>
       </div>
     </div>
   );

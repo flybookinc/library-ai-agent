@@ -19,6 +19,7 @@ export default function Home() {
   const [recommendMent, setRecommendMent] = useState('');
   const [mentLoading, setMentLoading] = useState(false);
   const [mentKey, setMentKey] = useState(0);
+  const [windowWidth, setWindowWidth] = useState(0);
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -37,6 +38,24 @@ export default function Home() {
   useEffect(() => {
     localStorage.setItem('bookRecommendationHistory', JSON.stringify(history));
   }, [history]);
+
+  // 해상도 변경 감지
+  useEffect(() => {
+    const handleResize = () => {
+      const bodyWidth = document.body.offsetWidth;
+      console.log('page.js window resize event', bodyWidth);
+      setWindowWidth(bodyWidth);
+    };
+
+    // 초기 width 설정
+    setWindowWidth(document.body.offsetWidth);
+
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
 
   const handleKeywordClick = (keyword) => {
     setPrompt(keyword);
@@ -367,7 +386,7 @@ export default function Home() {
 
           {/* 메인 콘텐츠 */}
           <div className="flex-1 max-w-4xl">
-            <div className="bg-white rounded-lg shadow-lg p-8 mb-8">
+            <div className="bg-white rounded-lg shadow-lg p-4 md:p-8 mb-8">
               <h2 className="text-2xl font-bold text-gray-800 mb-6">도서 추천받기</h2>
               <form
                 onSubmit={(e) => {
@@ -402,7 +421,7 @@ export default function Home() {
                 </div>
 
                 {/* 추천 검색어 섹션 */}
-                <div className="mt-6">
+                <div className="mt-6" style={{ width: windowWidth > 768 ? '100%' : `${windowWidth - 64}px` }}>
                   <RecommendKeywords onKeywordClick={handleKeywordClick} />
                 </div>
 
