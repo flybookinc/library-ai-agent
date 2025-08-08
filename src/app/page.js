@@ -272,7 +272,7 @@ export default function Home() {
   // 현재 표시할 책 목록 (스트리밍 중이면 streamingBooks, 완료되면 books)
   const displayBooks = loading ? streamingBooks : books;
 
-  // TypingAnimation 완료 콜백 메모이제이션
+  // TypingAnimation 완료 콜백 메모이제이션.
   const handleTypingComplete = useCallback(() => {
     setShowProgressAfterMent(true);
   }, []);
