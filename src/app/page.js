@@ -278,7 +278,7 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#07031e] via-[#07031e] to-[#59ffc3]/40">
+    <div className="h-screen bg-gradient-to-br from-[#07031e] via-[#07031e] to-[#59ffc3]/40 overflow-y-auto">
       {/* Header */}
       <header className="shadow-sm">
         <div className="container mx-auto px-4 py-6">
