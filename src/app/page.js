@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import TypingAnimation from '../components/TypingAnimation';
 import RecommendKeywords from '../components/RecommendKeywords';
 import Logo from '../components/Logo';
+import VideoPlayer from '../components/VideoPlayer';
 import { log, error } from '../lib/logger';
 
 export default function Home() {
@@ -23,6 +24,8 @@ export default function Home() {
   const [mentKey, setMentKey] = useState(0);
   const [windowWidth, setWindowWidth] = useState(0);
   const [showProgressAfterMent, setShowProgressAfterMent] = useState(false);
+  const [showVideoModal, setShowVideoModal] = useState(false);
+  const resultsRef = useRef(null);
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -69,6 +72,10 @@ export default function Home() {
     e.preventDefault();
     if (!prompt.trim()) return;
 
+    // 동영상 모달 표시
+    setShowVideoModal(true);
+
+    // 동시에 API 호출 시작
     setLoading(true);
     setMentLoading(true);
     setBooks([]);
@@ -77,6 +84,16 @@ export default function Home() {
     setRecommendations('');
     setRecommendMent('');
     setShowProgressAfterMent(false);
+
+    // 부드러운 스크롤로 결과 영역으로 이동
+    setTimeout(() => {
+      if (resultsRef.current) {
+        resultsRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }
+    }, 100);
 
     try {
       // 추천맨트와 책 추천 API를 병렬로 호출
@@ -122,6 +139,7 @@ export default function Home() {
                       break;
                     case 'complete':
                       setMentLoading(false);
+                      // 추천맨트가 완료되어도 비디오는 계속 재생 (책 추천이 완료될 때까지)
                       break;
                     case 'error':
                       setStatus(data.data);
@@ -179,6 +197,7 @@ export default function Home() {
                   });
                   setBooks(data.data.books);
                   setLoading(false);
+                  setShowVideoModal(false); // 추천 결과 완료 시 비디오 숨기기
 
                   // 히스토리에 추가
                   const historyItem = {
@@ -206,7 +225,12 @@ export default function Home() {
       setStatus('추천을 가져오는 중 오류가 발생했습니다.');
       setLoading(false);
       setMentLoading(false);
+      setShowVideoModal(false); // 오류 발생 시 비디오 숨기기
     }
+  };
+
+  const handleVideoEnd = () => {
+    setShowVideoModal(false);
   };
 
   // 히스토리 아이템 클릭 핸들러
@@ -474,129 +498,134 @@ export default function Home() {
                 </div>
               )}
 
+            {/* 동영상 플레이어 */}
+            <VideoPlayer isOpen={showVideoModal} onVideoEnd={handleVideoEnd} />
+
             {/* 추천 도서 목록 */}
-            {displayBooks.length > 0 && (
-              <div className="bg-white rounded-lg shadow-lg p-8">
-                <h2 className="text-2xl font-bold text-gray-800 mb-6">
-                  추천 도서 {loading && <span className="text-sm text-gray-500">(검색 중...)</span>}
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {displayBooks.map((book, index) => (
-                    <div key={index} className="bg-gray-50 rounded-lg p-4 hover:shadow-md transition-shadow">
-                      <div className="flex items-start space-x-4">
-                        {book.cover ? (
-                          <div className="flex-shrink-0">
-                            <Image
-                              src={book.cover}
-                              alt={book.title}
-                              width={80}
-                              height={120}
-                              className="rounded-md shadow-sm"
-                            />
-                          </div>
-                        ) : (
-                          <div className="flex-shrink-0 w-20 h-30 bg-gray-200 rounded-md flex items-center justify-center">
-                            <span className="text-gray-400 text-xs">이미지 없음</span>
-                          </div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{book.title}</h3>
-                            {book.detailLink && (
-                              <a
-                                href={book.detailLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex-shrink-0 p-1 hover:bg-gray-100 rounded transition-colors"
-                                title="책 상세 보기"
-                              >
-                                <svg
-                                  className="w-4 h-4 text-blue-600"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
+            <div ref={resultsRef}>
+              {displayBooks.length > 0 && (
+                <div className="bg-white rounded-lg shadow-lg p-8">
+                  <h2 className="text-2xl font-bold text-gray-800 mb-6">
+                    추천 도서 {loading && <span className="text-sm text-gray-500">(검색 중...)</span>}
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    {displayBooks.map((book, index) => (
+                      <div key={index} className="bg-gray-50 rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div className="flex items-start space-x-4">
+                          {book.cover ? (
+                            <div className="flex-shrink-0">
+                              <Image
+                                src={book.cover}
+                                alt={book.title}
+                                width={80}
+                                height={120}
+                                className="rounded-md shadow-sm"
+                              />
+                            </div>
+                          ) : (
+                            <div className="flex-shrink-0 w-20 h-30 bg-gray-200 rounded-md flex items-center justify-center">
+                              <span className="text-gray-400 text-xs">이미지 없음</span>
+                            </div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">{book.title}</h3>
+                              {book.detailLink && (
+                                <a
+                                  href={book.detailLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex-shrink-0 p-1 hover:bg-gray-100 rounded transition-colors"
+                                  title="책 상세 보기"
                                 >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                                  />
-                                </svg>
-                              </a>
+                                  <svg
+                                    className="w-4 h-4 text-blue-600"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                                    />
+                                  </svg>
+                                </a>
+                              )}
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">{book.author}</p>
+                            <p className="text-xs text-gray-500 mb-1">{book.publisher}</p>
+                            <p className="text-xs text-gray-500 mb-1">{book.pubDate}</p>
+                            {book.page && <p className="text-xs text-gray-500 mb-1">{book.page}쪽</p>}
+
+                            {book.isbn13 && <p className="text-xs text-gray-500 mb-1">{book.isbn13}</p>}
+                            {book.price && (
+                              <p className="text-sm font-medium text-blue-600">{book.price.toLocaleString()}원</p>
                             )}
                           </div>
-                          <p className="text-sm text-gray-600 mb-2">{book.author}</p>
-                          <p className="text-xs text-gray-500 mb-1">{book.publisher}</p>
-                          <p className="text-xs text-gray-500 mb-1">{book.pubDate}</p>
-                          {book.page && <p className="text-xs text-gray-500 mb-1">{book.page}쪽</p>}
-
-                          {book.isbn13 && <p className="text-xs text-gray-500 mb-1">{book.isbn13}</p>}
-                          {book.price && (
-                            <p className="text-sm font-medium text-blue-600">{book.price.toLocaleString()}원</p>
-                          )}
                         </div>
-                      </div>
-                      {book.description && (
-                        <div className="mt-3">
-                          <p className={`text-sm text-gray-700 ${expandedDescriptions[index] ? '' : 'line-clamp-3'}`}>
-                            {book.description}
-                          </p>
-                          {book.description.length > 100 && (
-                            <button
-                              onClick={() => toggleDescription(index)}
-                              className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium transition-colors"
+                        {book.description && (
+                          <div className="mt-3">
+                            <p className={`text-sm text-gray-700 ${expandedDescriptions[index] ? '' : 'line-clamp-3'}`}>
+                              {book.description}
+                            </p>
+                            {book.description.length > 100 && (
+                              <button
+                                onClick={() => toggleDescription(index)}
+                                className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium transition-colors"
+                              >
+                                {expandedDescriptions[index] ? '접기' : '더보기'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {book.recommendationReason && (
+                          <div className="mt-3 pt-3 border-t border-gray-200">
+                            <h4 className="text-sm font-semibold text-blue-600 mb-1">추천 이유</h4>
+                            <p className="text-sm text-gray-700 leading-relaxed">{book.recommendationReason}</p>
+                          </div>
+                        )}
+
+                        {book.summaryLink && (
+                          <div className="mt-3 pt-3 border-t border-gray-200">
+                            <a
+                              href={book.summaryLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center text-sm font-medium text-green-600 hover:text-green-700 transition-colors"
                             >
-                              {expandedDescriptions[index] ? '접기' : '더보기'}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {book.recommendationReason && (
-                        <div className="mt-3 pt-3 border-t border-gray-200">
-                          <h4 className="text-sm font-semibold text-blue-600 mb-1">추천 이유</h4>
-                          <p className="text-sm text-gray-700 leading-relaxed">{book.recommendationReason}</p>
-                        </div>
-                      )}
-
-                      {book.summaryLink && (
-                        <div className="mt-3 pt-3 border-t border-gray-200">
-                          <a
-                            href={book.summaryLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center text-sm font-medium text-green-600 hover:text-green-700 transition-colors"
-                          >
-                            <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                              />
-                            </svg>
-                            책 요약 보기
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 텍스트 형태의 추천 결과 */}
-            {!loading && recommendations && displayBooks.length === 0 && (
-              <div className="bg-white rounded-lg shadow-lg p-8">
-                <h2 className="text-2xl font-bold text-gray-800 mb-6">추천 도서</h2>
-                <div className="prose max-w-none">
-                  <div className="text-center py-8">
-                    <p className="text-gray-600 text-lg">죄송합니다. 현재 추천할 책이 없습니다.</p>
-                    <p className="text-gray-500 mt-2">다른 검색어로 다시 시도해보세요.</p>
+                              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                              </svg>
+                              책 요약 보기
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
-              </div>
-            )}
+              )}
+
+              {/* 텍스트 형태의 추천 결과 */}
+              {!loading && recommendations && displayBooks.length === 0 && (
+                <div className="bg-white rounded-lg shadow-lg p-8">
+                  <h2 className="text-2xl font-bold text-gray-800 mb-6">추천 도서</h2>
+                  <div className="prose max-w-none">
+                    <div className="text-center py-8">
+                      <p className="text-gray-600 text-lg">죄송합니다. 현재 추천할 책이 없습니다.</p>
+                      <p className="text-gray-500 mt-2">다른 검색어로 다시 시도해보세요.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
