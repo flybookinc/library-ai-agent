@@ -26,6 +26,8 @@ export default function Home() {
   const [showProgressAfterMent, setShowProgressAfterMent] = useState(false);
   const [showVideoModal, setShowVideoModal] = useState(false);
   const resultsRef = useRef(null);
+  const booksCompletedRef = useRef(false); // 책 추천 완료 상태 추적
+  const currentMentRef = useRef(''); // 현재 추천맨트 값 추적
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -63,9 +65,26 @@ export default function Home() {
     };
   }, []);
 
+  // 히스토리에 추가하는 함수
+  const addToHistory = (booksData = null) => {
+    const booksToUse = booksData || books;
+    log('addToHistory', prompt.trim(), booksToUse.length);
+    log('recommendMent', currentMentRef.current);
+
+    if (!prompt.trim() || booksToUse.length === 0) return;
+
+    const historyItem = {
+      id: Date.now(),
+      prompt: prompt,
+      books: booksToUse,
+      ment: currentMentRef.current,
+      timestamp: new Date().toLocaleString('ko-KR'),
+    };
+    setHistory((prev) => [historyItem, ...prev.slice(0, 9)]); // 최대 10개만 유지
+  };
+
   const handleKeywordClick = (keyword) => {
     setPrompt(keyword);
-    // 추천 검색어 클릭 시 입력창에만 설정하고 자동 검색은 하지 않음
   };
 
   const handleSubmit = async (e) => {
@@ -84,6 +103,8 @@ export default function Home() {
     setRecommendations('');
     setRecommendMent('');
     setShowProgressAfterMent(false);
+    booksCompletedRef.current = false; // 책 추천 완료 플래그 초기화
+    currentMentRef.current = ''; // 추천맨트 ref 초기화
 
     // 부드러운 스크롤로 결과 영역으로 이동
     setTimeout(() => {
@@ -135,6 +156,7 @@ export default function Home() {
                   switch (data.type) {
                     case 'ment':
                       setRecommendMent(data.data);
+                      currentMentRef.current = data.data; // 현재 추천맨트 값 저장
                       setMentKey((prev) => prev + 1);
                       break;
                     case 'complete':
@@ -198,16 +220,10 @@ export default function Home() {
                   setBooks(data.data.books);
                   setLoading(false);
                   setShowVideoModal(false); // 추천 결과 완료 시 비디오 숨기기
+                  booksCompletedRef.current = true; // 책 추천 완료 표시
 
-                  // 히스토리에 추가
-                  const historyItem = {
-                    id: Date.now(),
-                    prompt: prompt,
-                    books: data.data.books,
-                    ment: recommendMent,
-                    timestamp: new Date().toLocaleString('ko-KR'),
-                  };
-                  setHistory((prev) => [historyItem, ...prev.slice(0, 9)]); // 최대 10개만 유지
+                  // 추천도서 결과가 complete된 시점에 히스토리에 저장
+                  addToHistory(data.data.books);
                   break;
                 case 'error':
                   setStatus(data.data);
