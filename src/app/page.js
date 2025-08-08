@@ -82,12 +82,30 @@ export default function Home() {
   };
 
   const handleKeywordClick = (keyword) => {
+    if (typeof window !== 'undefined' && window.gtag) {
+      window.gtag('event', 'recommendation_keyword_click', {
+        event_category: 'engagement',
+        event_label: '추천 키워드 클릭',
+        value: 1,
+        custom_parameter: keyword,
+      });
+    }
     setPrompt(keyword);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!prompt.trim()) return;
+
+    // GA 이벤트 트리거
+    if (typeof window !== 'undefined' && window.gtag) {
+      window.gtag('event', 'book_recommendation_request', {
+        event_category: 'engagement',
+        event_label: '도서 추천받기',
+        value: 1,
+        custom_parameter: prompt.trim(),
+      });
+    }
 
     // 동시에 API 호출 시작
     setLoading(true);
@@ -161,6 +179,17 @@ export default function Home() {
                     case 'error':
                       setStatus(data.data);
                       setMentLoading(false);
+
+                      // GA 이벤트 트리거 - 추천맨트 오류
+                      if (typeof window !== 'undefined' && window.gtag) {
+                        window.gtag('event', 'recommend_ment_error', {
+                          event_category: 'error',
+                          event_label: '추천맨트 오류',
+                          value: 1,
+                          custom_parameter: prompt.trim(),
+                          error_message: data.data,
+                        });
+                      }
                       break;
                   }
                 } catch (error) {
@@ -216,12 +245,33 @@ export default function Home() {
                   setLoading(false);
                   booksCompletedRef.current = true; // 책 추천 완료 표시
 
+                  // GA 이벤트 트리거 - 추천 완료
+                  if (typeof window !== 'undefined' && window.gtag) {
+                    window.gtag('event', 'book_recommendation_complete', {
+                      event_category: 'engagement',
+                      event_label: '도서 추천 완료',
+                      value: data.data.books.length,
+                      custom_parameter: prompt.trim(),
+                    });
+                  }
+
                   // 추천도서 결과가 complete된 시점에 히스토리에 저장
                   addToHistory(data.data.books);
                   break;
                 case 'error':
                   setStatus(data.data);
                   setLoading(false);
+
+                  // GA 이벤트 트리거 - 오류 발생
+                  if (typeof window !== 'undefined' && window.gtag) {
+                    window.gtag('event', 'book_recommendation_error', {
+                      event_category: 'error',
+                      event_label: '도서 추천 오류',
+                      value: 1,
+                      custom_parameter: prompt.trim(),
+                      error_message: data.data,
+                    });
+                  }
                   break;
               }
             } catch (error) {
@@ -235,11 +285,32 @@ export default function Home() {
       setStatus('추천을 가져오는 중 오류가 발생했습니다.');
       setLoading(false);
       setMentLoading(false);
+
+      // GA 이벤트 트리거 - 네트워크 오류 등
+      if (typeof window !== 'undefined' && window.gtag) {
+        window.gtag('event', 'book_recommendation_network_error', {
+          event_category: 'error',
+          event_label: '도서 추천 네트워크 오류',
+          value: 1,
+          custom_parameter: prompt.trim(),
+          error_message: error.message,
+        });
+      }
     }
   };
 
   // 히스토리 아이템 클릭 핸들러
   const handleHistoryClick = (historyItem) => {
+    // GA 이벤트 트리거 - 히스토리 클릭
+    if (typeof window !== 'undefined' && window.gtag) {
+      window.gtag('event', 'history_item_click', {
+        event_category: 'engagement',
+        event_label: '히스토리 아이템 클릭',
+        value: 1,
+        custom_parameter: historyItem.prompt,
+      });
+    }
+
     setPrompt(historyItem.prompt);
     setBooks(historyItem.books);
     setStreamingBooks([]);
@@ -256,12 +327,34 @@ export default function Home() {
   // 히스토리 아이템 삭제 핸들러
   const handleDeleteHistory = (e, historyId) => {
     e.stopPropagation(); // 클릭 이벤트 전파 방지
+
+    // GA 이벤트 트리거 - 히스토리 삭제
+    if (typeof window !== 'undefined' && window.gtag) {
+      const historyItem = history.find((item) => item.id === historyId);
+      if (historyItem) {
+        window.gtag('event', 'history_item_delete', {
+          event_category: 'engagement',
+          event_label: '히스토리 아이템 삭제',
+          value: 1,
+          custom_parameter: historyItem.prompt,
+        });
+      }
+    }
+
     setHistory((prev) => prev.filter((item) => item.id !== historyId));
   };
 
   // 전체 히스토리 삭제 핸들러
   const handleClearAllHistory = () => {
     if (window.confirm('모든 추천 히스토리를 삭제하시겠습니까?')) {
+      // GA 이벤트 트리거 - 전체 히스토리 삭제
+      if (typeof window !== 'undefined' && window.gtag) {
+        window.gtag('event', 'history_clear_all', {
+          event_category: 'engagement',
+          event_label: '전체 히스토리 삭제',
+          value: history.length,
+        });
+      }
       setHistory([]);
     }
   };
