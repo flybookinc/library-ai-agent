@@ -5,7 +5,6 @@ import Image from 'next/image';
 import TypingAnimation from '../components/TypingAnimation';
 import RecommendKeywords from '../components/RecommendKeywords';
 import Logo from '../components/Logo';
-import VideoPlayer from '../components/VideoPlayer';
 import { log, error } from '../lib/logger';
 
 export default function Home() {
@@ -24,7 +23,6 @@ export default function Home() {
   const [mentKey, setMentKey] = useState(0);
   const [windowWidth, setWindowWidth] = useState(0);
   const [showProgressAfterMent, setShowProgressAfterMent] = useState(false);
-  const [showVideoModal, setShowVideoModal] = useState(false);
   const resultsRef = useRef(null);
   const booksCompletedRef = useRef(false); // 책 추천 완료 상태 추적
   const currentMentRef = useRef(''); // 현재 추천맨트 값 추적
@@ -90,9 +88,6 @@ export default function Home() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!prompt.trim()) return;
-
-    // 동영상 모달 표시
-    setShowVideoModal(true);
 
     // 동시에 API 호출 시작
     setLoading(true);
@@ -219,7 +214,6 @@ export default function Home() {
                   });
                   setBooks(data.data.books);
                   setLoading(false);
-                  setShowVideoModal(false); // 추천 결과 완료 시 비디오 숨기기
                   booksCompletedRef.current = true; // 책 추천 완료 표시
 
                   // 추천도서 결과가 complete된 시점에 히스토리에 저장
@@ -241,12 +235,7 @@ export default function Home() {
       setStatus('추천을 가져오는 중 오류가 발생했습니다.');
       setLoading(false);
       setMentLoading(false);
-      setShowVideoModal(false); // 오류 발생 시 비디오 숨기기
     }
-  };
-
-  const handleVideoEnd = () => {
-    setShowVideoModal(false);
   };
 
   // 히스토리 아이템 클릭 핸들러
@@ -513,9 +502,6 @@ export default function Home() {
                   </div>
                 </div>
               )}
-
-            {/* 동영상 플레이어 */}
-            <VideoPlayer isOpen={showVideoModal} onVideoEnd={handleVideoEnd} />
 
             {/* 추천 도서 목록 */}
             <div ref={resultsRef}>

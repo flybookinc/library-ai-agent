@@ -29,6 +29,9 @@ ALADIN_API_KEY=your_aladin_api_key_here
 
 # Database URL (MySQL)
 DATABASE_URL="mysql://username:password@localhost:3306/flybook"
+
+# Google Analytics 4 Measurement ID
+NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX
 ```
 
 ### 2. API 키 발급
@@ -44,6 +47,14 @@ DATABASE_URL="mysql://username:password@localhost:3306/flybook"
 1. [Aladin API](http://www.aladin.co.kr/ttb/api/)에 접속
 2. API 키 신청 및 발급
 3. 생성된 키를 `.env.local` 파일에 설정
+
+#### Google Analytics 4 설정
+
+1. [Google Analytics](https://analytics.google.com/)에 접속
+2. 새 속성 생성 또는 기존 속성 선택
+3. 관리 > 데이터 스트림 > 웹 스트림 생성
+4. 측정 ID(G-XXXXXXXXXX 형식)를 복사
+5. `.env.local` 파일의 `NEXT_PUBLIC_GA_MEASUREMENT_ID`에 설정
 
 ### 3. 개발 서버 실행
 
@@ -65,6 +76,7 @@ bun dev
 - **AI**: Google Gemini AI
 - **Database**: MySQL (Prisma ORM)
 - **External APIs**: Aladin API
+- **Analytics**: Google Analytics 4
 - **Styling**: Tailwind CSS
 - **Language**: JavaScript (React)
 
@@ -82,6 +94,7 @@ src/
 │   ├── layout.js             # 루트 레이아웃
 │   └── page.js               # 메인 페이지
 ├── components/
+│   ├── GoogleAnalytics.js    # Google Analytics 컴포넌트
 │   ├── RecommendKeywords.js  # 추천 검색어 컴포넌트
 │   └── TypingAnimation.js    # 타이핑 애니메이션 컴포넌트
 └── lib/
