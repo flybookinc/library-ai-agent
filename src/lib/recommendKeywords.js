@@ -1,3 +1,5 @@
+import { error } from './logger';
+
 /**
  * 추천 검색어 API 서비스
  */
@@ -31,7 +33,7 @@ export async function getRecommendKeywords(libCode = '111377') {
 
     return result.data;
   } catch (error) {
-    console.error('추천 검색어 API 호출 오류:', error);
+    error('추천 검색어 API 호출 오류:', error);
     throw error;
   }
 }
@@ -65,7 +67,7 @@ export async function getRecommendKeywordsDefault() {
 
     return keywords;
   } catch (error) {
-    console.error('추천 검색어 로드 오류:', error);
+    error('추천 검색어 로드 오류:', error);
     throw error;
   }
 }

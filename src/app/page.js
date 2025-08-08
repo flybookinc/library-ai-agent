@@ -5,6 +5,7 @@ import Image from 'next/image';
 import TypingAnimation from '../components/TypingAnimation';
 import RecommendKeywords from '../components/RecommendKeywords';
 import Logo from '../components/Logo';
+import { log, error } from '../lib/logger';
 
 export default function Home() {
   const [prompt, setPrompt] = useState('');
@@ -30,7 +31,7 @@ export default function Home() {
       try {
         setHistory(JSON.parse(savedHistory));
       } catch (error) {
-        console.error('히스토리 로드 오류:', error);
+        error('히스토리 로드 오류:', error);
       }
     }
     setHistoryLoading(false);
@@ -45,7 +46,7 @@ export default function Home() {
   useEffect(() => {
     const handleResize = () => {
       const bodyWidth = document.body.offsetWidth;
-      console.log('page.js window resize event', bodyWidth);
+      log('page.js window resize event', bodyWidth);
       setWindowWidth(bodyWidth);
     };
 
@@ -128,7 +129,7 @@ export default function Home() {
                       break;
                   }
                 } catch (error) {
-                  console.error('JSON 파싱 오류:', error);
+                  error('JSON 파싱 오류:', error);
                 }
               }
             }
@@ -167,14 +168,14 @@ export default function Home() {
                   setRecommendations(data.data);
                   break;
                 case 'book':
-                  console.log('Received book data:', data.data);
-                  console.log('detailLink:', data.data.detailLink);
+                  log('Received book data:', data.data);
+                  log('detailLink:', data.data.detailLink);
                   setStreamingBooks((prev) => [...prev, data.data]);
                   break;
                 case 'complete':
-                  console.log('Complete books data:', data.data.books);
+                  log('Complete books data:', data.data.books);
                   data.data.books.forEach((book, index) => {
-                    console.log(`Book ${index + 1} detailLink:`, book.detailLink);
+                    log(`Book ${index + 1} detailLink:`, book.detailLink);
                   });
                   setBooks(data.data.books);
                   setLoading(false);
@@ -195,13 +196,13 @@ export default function Home() {
                   break;
               }
             } catch (error) {
-              console.error('JSON 파싱 오류:', error);
+              error('JSON 파싱 오류:', error);
             }
           }
         }
       }
     } catch (error) {
-      console.error('Error:', error);
+      error('Error:', error);
       setStatus('추천을 가져오는 중 오류가 발생했습니다.');
       setLoading(false);
       setMentLoading(false);

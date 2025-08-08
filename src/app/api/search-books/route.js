@@ -1,3 +1,5 @@
+import { error } from '../../../lib/logger';
+
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q');
@@ -35,7 +37,7 @@ export async function GET(request) {
 
     return Response.json({ books });
   } catch (error) {
-    console.error('Aladin API Error:', error);
+    error('Aladin API Error:', error);
     return Response.json(
       {
         message: '책 검색 중 오류가 발생했습니다.',

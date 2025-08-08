@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { error } from '../../../lib/logger';
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
 
@@ -82,7 +83,7 @@ export async function POST(request) {
           try {
             result = await model.generateContent(mentPrompt);
           } catch (error) {
-            console.error('Gemini API Error:', error);
+            error('Gemini API Error:', error);
 
             // 503 오류 (서비스 과부하) 처리
             if (error.message.includes('503') || error.message.includes('overloaded')) {
@@ -125,7 +126,7 @@ export async function POST(request) {
 
           controller.close();
         } catch (error) {
-          console.error('Stream error:', error);
+          error('Stream error:', error);
 
           let errorMessage = '알 수 없는 오류가 발생했습니다.';
 
@@ -161,7 +162,7 @@ export async function POST(request) {
       },
     });
   } catch (error) {
-    console.error('Gemini API Error:', error);
+    error('Gemini API Error:', error);
     return Response.json(
       {
         message: 'AI 추천맨트를 가져오는 중 오류가 발생했습니다.',

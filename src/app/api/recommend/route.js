@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { log, error } from '../../../lib/logger';
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
 
@@ -14,7 +15,7 @@ async function findBookIdByIsbn(isbn) {
     const response = await fetch(`https://mapi.flybook.kr/book/isbn/${normalizedIsbn}`);
 
     if (!response.ok) {
-      console.error(`API request failed: ${response.status} ${response.statusText}`);
+      error(`API request failed: ${response.status} ${response.statusText}`);
       return null;
     }
 
@@ -22,7 +23,7 @@ async function findBookIdByIsbn(isbn) {
 
     // API 응답 구조 확인
     if (result.error !== 0) {
-      console.error(`API error: ${result.message}`);
+      error(`API error: ${result.message}`);
       return null;
     }
 
@@ -39,7 +40,7 @@ async function findBookIdByIsbn(isbn) {
         : null,
     };
   } catch (error) {
-    console.error('API search error:', error);
+    error('API search error:', error);
     return null;
   }
 }
@@ -86,7 +87,7 @@ async function searchBooksOnAladin(bookTitle) {
   try {
     // 부제를 제거하고 메인 제목만 추출
     const mainTitle = extractMainTitle(bookTitle);
-    console.log(`Original title: "${bookTitle}" -> Main title: "${mainTitle}"`);
+    log(`Original title: "${bookTitle}" -> Main title: "${mainTitle}"`);
 
     const aladinUrl = `http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${
       process.env.ALADIN_API_KEY
@@ -107,12 +108,12 @@ async function searchBooksOnAladin(bookTitle) {
     const bookInfo = await findBookIdByIsbn(book.isbn13);
     const bookId = bookInfo?.id;
 
-    console.log('bookInfo', bookInfo);
+    log('bookInfo', bookInfo);
 
     if (bookId) {
-      console.log(`Found book: ${book.title} (ID: ${bookId})`);
+      log(`Found book: ${book.title} (ID: ${bookId})`);
     } else {
-      console.log(`No book found in database: ${book.title}`);
+      log(`No book found in database: ${book.title}`);
     }
 
     const bookData = {
@@ -130,7 +131,7 @@ async function searchBooksOnAladin(bookTitle) {
       summaryLink: bookInfo?.summaryLink,
     };
 
-    console.log(`Book data for "${book.title}":`, {
+    log(`Book data for "${book.title}":`, {
       detailLink: bookData.detailLink,
       summaryLink: bookData.summaryLink,
       bookId: bookId,
@@ -138,7 +139,7 @@ async function searchBooksOnAladin(bookTitle) {
 
     return bookData;
   } catch (error) {
-    console.error('Aladin search error:', error);
+    error('Aladin search error:', error);
     return null;
   }
 }
@@ -240,7 +241,7 @@ export async function POST(request) {
           try {
             result = await model.generateContent(enhancedPrompt);
           } catch (error) {
-            console.error('Gemini API Error:', error);
+            error('Gemini API Error:', error);
 
             // 503 오류 (서비스 과부하) 처리
             if (error.message.includes('503') || error.message.includes('overloaded')) {
@@ -377,7 +378,7 @@ export async function POST(request) {
             bookInfos.push(currentBook);
           }
 
-          console.log(
+          log(
             '파싱된 책 정보:',
             bookInfos.map((book) => ({
               title: book.title,
@@ -401,18 +402,18 @@ export async function POST(request) {
 
             // 제목이 없는 경우 건너뛰기
             if (!title || title.trim() === '') {
-              console.log(`Skipping book - no title`);
+              log(`Skipping book - no title`);
               continue;
             }
 
             // 이미 추천된 책인지 확인
             if (recommendedBooks.has(title.toLowerCase())) {
-              console.log(`Skipping duplicate book: ${title}`);
+              log(`Skipping duplicate book: ${title}`);
 
               // 중복된 책이 너무 많으면 새로운 추천 요청
               retryCount++;
               if (retryCount >= maxRetries) {
-                console.log('Too many duplicate books, requesting new recommendations...');
+                log('Too many duplicate books, requesting new recommendations...');
 
                 // 새로운 추천 요청
                 const retryPrompt = `
@@ -544,7 +545,7 @@ export async function POST(request) {
                   limitedBookInfos.push(...newBookInfos.slice(0, 5)); // 최대 5개만 추가
                   retryCount = 0; // 재시도 카운트 리셋
                 } catch (error) {
-                  console.error('Retry recommendation error:', error);
+                  error('Retry recommendation error:', error);
                   continue;
                 }
               }
@@ -568,13 +569,13 @@ export async function POST(request) {
 
             // 제목에서 특수문자 제거 및 정리
             const cleanedTitle = extractMainTitle(title);
-            console.log(`Original title: "${title}" -> Cleaned title: "${cleanedTitle}"`);
+            log(`Original title: "${title}" -> Cleaned title: "${cleanedTitle}"`);
 
             let bookDetails;
             try {
               bookDetails = await searchBooksOnAladin(cleanedTitle);
             } catch (error) {
-              console.error(`Aladin API Error for "${cleanedTitle}":`, error);
+              error(`Aladin API Error for "${cleanedTitle}":`, error);
               // 알라딘 API 오류 시에도 계속 진행 (다른 책들은 검색)
               continue;
             }
@@ -611,11 +612,11 @@ export async function POST(request) {
             )
           );
 
-          console.log(`검색 완료: ${booksWithDetails.length}권의 유효한 도서를 찾았습니다.`);
+          log(`검색 완료: ${booksWithDetails.length}권의 유효한 도서를 찾았습니다.`);
 
           controller.close();
         } catch (error) {
-          console.error('Stream error:', error);
+          error('Stream error:', error);
 
           let errorMessage = '알 수 없는 오류가 발생했습니다.';
 
@@ -651,7 +652,7 @@ export async function POST(request) {
       },
     });
   } catch (error) {
-    console.error('Gemini API Error:', error);
+    error('Gemini API Error:', error);
     return Response.json(
       {
         message: 'AI 추천을 가져오는 중 오류가 발생했습니다.',

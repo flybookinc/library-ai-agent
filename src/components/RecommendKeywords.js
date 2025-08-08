@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { FreeMode } from 'swiper/modules';
 import { getRecommendKeywordsDefault } from '@/lib/recommendKeywords';
+import { error } from '@/lib/logger';
 
 // Swiper CSS
 import 'swiper/css';
@@ -39,7 +40,7 @@ export default function RecommendKeywords({ onKeywordClick }) {
 
       setKeywords(shuffledKeywords);
     } catch (err) {
-      console.error('추천 검색어 로딩 오류:', err);
+      error('추천 검색어 로딩 오류:', err);
       setError('추천 검색어를 불러오는데 실패했습니다.');
     } finally {
       setLoading(false);
