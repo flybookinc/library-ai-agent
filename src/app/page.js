@@ -93,7 +93,7 @@ export default function Home() {
           block: 'start',
         });
       }
-    }, 100);
+    }, 200);
 
     try {
       // 추천맨트와 책 추천 API를 병렬로 호출
