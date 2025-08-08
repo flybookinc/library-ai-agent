@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { FreeMode } from 'swiper/modules';
 import { getRecommendKeywordsDefault } from '@/lib/recommendKeywords';
@@ -20,11 +20,7 @@ export default function RecommendKeywords({ onKeywordClick }) {
     loadRecommendKeywords();
   }, []); // 빈 의존성 배열로 한 번만 로드
 
-  useEffect(() => {
-    loadRecommendKeywords();
-  }, []); // 빈 의존성 배열로 한 번만 로드
-
-  const loadRecommendKeywords = async () => {
+  const loadRecommendKeywords = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -45,7 +41,7 @@ export default function RecommendKeywords({ onKeywordClick }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const handleKeywordClick = (keyword) => {
     if (onKeywordClick && typeof onKeywordClick === 'function') {
