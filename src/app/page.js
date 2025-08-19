@@ -962,11 +962,10 @@ export default function Home() {
                             <div className="flex items-center justify-center space-x-4">
                               <button
                                 onClick={() => handleBookReaction(index, book.title, 'like')}
-                                className={`text-gray-400 hover:bg-gray-300 rounded-lg flex items-center justify-center touch:w-10 h-8 w-8 transition-all duration-200`}
-                                aria-label="좋은 응답"
-                                aria-pressed={bookReactions[index] === 'like'}
-                                data-testid="good-response-turn-action-button"
-                                data-state="closed"
+                                className={`${
+                                  bookReactions[index] === 'like' ? 'text-[#2157e4]' : 'text-gray-400'
+                                } hover:bg-gray-300 cursor-pointer rounded-lg flex items-center justify-center touch:w-10 h-8 w-8 transition-all duration-200`}
+                                aria-label="좋아요버튼"
                               >
                                 {bookReactions[index] === 'like' ? (
                                   // 좋아요를 눌렀을 때의 아이콘
@@ -997,11 +996,8 @@ export default function Home() {
                               </button>
                               <button
                                 onClick={() => handleBookReaction(index, book.title, 'dislike')}
-                                className={`text-gray-400 hover:bg-gray-300 rounded-lg flex items-center justify-center touch:w-10 h-8 w-8 transition-all duration-200`}
-                                aria-label="별로인 응답"
-                                aria-pressed={bookReactions[index] === 'dislike'}
-                                data-testid="bad-response-turn-action-button"
-                                data-state="closed"
+                                className={`text-gray-400 hover:bg-gray-300 cursor-pointer rounded-lg flex items-center justify-center touch:w-10 h-8 w-8 transition-all duration-200`}
+                                aria-label="싫어요버튼"
                               >
                                 <span className="flex items-center justify-center touch:w-10 h-8 w-8">
                                   {bookReactions[index] === 'dislike' ? (
