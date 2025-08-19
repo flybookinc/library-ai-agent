@@ -64,10 +64,10 @@ export async function POST(request) {
           controller.enqueue(encoder.encode(sendStreamData({ type: 'recommendations', data: recommendations })));
 
           // 최대 10개만 사용
-          const limitedBookInfos = bookInfos.slice(0, 10);
+          const limitedBookInfos = bookInfos.slice(0, 20);
 
           // 각 책에 대해 알라딘 API로 상세 정보 검색
-          const maxValidBooks = 6; // 최종적으로 표시할 유효한 책의 수
+          const maxValidBooks = 9; // 최종적으로 표시할 유효한 책의 수
           let retryCount = 0;
           const maxRetries = 3; // 최대 재시도 횟수
 

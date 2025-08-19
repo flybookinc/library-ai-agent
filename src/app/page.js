@@ -7,6 +7,7 @@ import RecommendKeywords from '../components/RecommendKeywords';
 import Logo from '../components/Logo';
 import { log, error } from '../lib/logger';
 import { saveAIRecommendationComplete } from '../lib/recommendationUtils';
+import { likeBookRecommendation, dislikeBookRecommendation } from '../services/bookReactionService';
 
 export default function Home() {
   const [prompt, setPrompt] = useState('');
@@ -24,8 +25,28 @@ export default function Home() {
   const [mentKey, setMentKey] = useState(0);
   const [showProgressAfterMent, setShowProgressAfterMent] = useState(false);
   const [bookReactions, setBookReactions] = useState({}); // 도서별 좋아요/싫어요 상태
+  const [currentRecommendationId, setCurrentRecommendationId] = useState(null); // 현재 추천 결과 ID
   const [inputFocused, setInputFocused] = useState(false); // input 포커스 상태
-  const [showHistorySidebar, setShowHistorySidebar] = useState(true); // 히스토리 사이드바 표시 상태 (기본값: 보임)
+  const [showHistorySidebar, setShowHistorySidebar] = useState(false); // 히스토리 사이드바 표시 상태 (기본값: 숨김)
+
+  // 화면 크기에 따른 히스토리 사이드바 자동 조절
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 1024) {
+        // lg 브레이크포인트 (1024px) 미만일 때
+        setShowHistorySidebar(false);
+      }
+    };
+
+    // 초기 로드 시 실행
+    handleResize();
+
+    // 리사이즈 이벤트 리스너 추가
+    window.addEventListener('resize', handleResize);
+
+    // 클린업 함수
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   const resultsRef = useRef(null);
   const booksCompletedRef = useRef(false); // 책 추천 완료 상태 추적
   const currentMentRef = useRef(''); // 현재 추천맨트 값 추적
@@ -62,6 +83,8 @@ export default function Home() {
       books: booksToUse,
       ment: currentMentRef.current,
       timestamp: new Date().toLocaleString('ko-KR'),
+      recommendationId: currentRecommendationId, // 추천 결과 ID 저장
+      bookReactions: bookReactions, // 도서 반응 상태 저장
     };
     setHistory((prev) => [historyItem, ...prev.slice(0, 9)]); // 최대 10개만 유지
   };
@@ -73,17 +96,59 @@ export default function Home() {
     if (!prompt.trim() || booksToUse.length === 0) return;
 
     try {
+      log('saveRecommendationToServer');
+      log(recommendations);
       const result = await saveAIRecommendationComplete(
         prompt.trim(),
         booksToUse,
         recommendations,
-        currentMentRef.current,
-        [], // 사용된 키워드 (현재는 빈 배열)
-        null // 검색 쿼리 (현재는 null)
+        currentMentRef.current
       );
+
+      /*
+       result {
+        id: recommendation.id,
+        bookCount: books.length,
+        books: {
+          id,
+          bookRecommendationBookId,
+        },
+    }
+      */
 
       if (result.success) {
         log('추천결과 백엔드 저장 성공');
+        // 추천 결과 ID 저장
+        if (result.data && result.data.id) {
+          setCurrentRecommendationId(result.data.id);
+          log('추천 결과 ID 저장:', result.data.id);
+          log('result.data.books', result.data.books);
+
+          // bookRecommendationBookId를 books 데이터에 설정
+          if (result.data.books && Array.isArray(result.data.books)) {
+            const updatedBooks = booksToUse.map((book, index) => {
+              const backendBook = result.data.books.find((b) => b.refBookId === book.id);
+              log('backendBook', backendBook);
+              return {
+                ...book,
+                bookRecommendationBookId: backendBook?.bookRecommendationBookId || null,
+              };
+            });
+
+            // books 상태 업데이트
+            setBooks(updatedBooks);
+
+            // streamingBooks도 함께 업데이트 (스트리밍 중인 경우)
+            if (loading) {
+              setStreamingBooks(updatedBooks);
+            }
+
+            log(
+              'bookRecommendationBookId 설정 완료:',
+              updatedBooks.map((b) => ({ id: b.id, bookRecommendationBookId: b.bookRecommendationBookId }))
+            );
+          }
+        }
       } else {
         error('추천결과 백엔드 저장 실패:', result.error);
       }
@@ -127,6 +192,8 @@ export default function Home() {
     setRecommendations('');
     setRecommendMent('');
     setShowProgressAfterMent(false);
+    setCurrentRecommendationId(null); // 추천 결과 ID 초기화
+    setBookReactions({}); // 도서 반응 상태 초기화
     booksCompletedRef.current = false; // 책 추천 완료 플래그 초기화
     currentMentRef.current = ''; // 추천맨트 ref 초기화
 
@@ -240,6 +307,7 @@ export default function Home() {
                   setStatus(data.data);
                   break;
                 case 'recommendations':
+                  log('setRecommendations++');
                   setRecommendations(data.data);
                   break;
                 case 'book':
@@ -336,6 +404,21 @@ export default function Home() {
     setMentKey((prev) => prev + 1); // 타이핑 애니메이션 재시작
     setShowProgressAfterMent(false);
     setShowHistoryModal(false); // 모바일에서 모달 닫기
+
+    // 히스토리 아이템의 추천 결과 ID 설정 (있는 경우)
+    if (historyItem.recommendationId) {
+      setCurrentRecommendationId(historyItem.recommendationId);
+      log('히스토리에서 추천 결과 ID 설정:', historyItem.recommendationId);
+    } else {
+      setCurrentRecommendationId(null);
+    }
+
+    // 히스토리 아이템의 도서 반응 상태 복원 (있는 경우)
+    if (historyItem.bookReactions) {
+      setBookReactions(historyItem.bookReactions);
+    } else {
+      setBookReactions({});
+    }
   };
 
   // 히스토리 아이템 삭제 핸들러
@@ -382,7 +465,7 @@ export default function Home() {
   };
 
   // 좋아요/싫어요 핸들러
-  const handleBookReaction = (bookIndex, bookTitle, reaction) => {
+  const handleBookReaction = async (bookIndex, bookTitle, reaction) => {
     // GA 이벤트 트리거
     if (typeof window !== 'undefined' && window.gtag) {
       window.gtag('event', 'book_reaction', {
@@ -399,6 +482,35 @@ export default function Home() {
       ...prev,
       [bookIndex]: reaction,
     }));
+
+    // API 호출하여 서버에 저장
+    if (currentRecommendationId) {
+      try {
+        // 현재 책의 bookRecommendationBookId 가져오기
+        const currentBook = displayBooks[bookIndex];
+        const bookRecommendationBookId = currentBook?.bookRecommendationBookId;
+
+        if (!bookRecommendationBookId) {
+          error('bookRecommendationBookId가 없어 API 호출을 건너뜁니다.');
+          return;
+        }
+
+        const apiResult =
+          reaction === 'like'
+            ? await likeBookRecommendation(currentRecommendationId, bookRecommendationBookId)
+            : await dislikeBookRecommendation(currentRecommendationId, bookRecommendationBookId);
+
+        if (apiResult.success) {
+          log(`${reaction === 'like' ? '좋아요' : '싫어요'} API 호출 성공:`, bookTitle);
+        } else {
+          error(`${reaction === 'like' ? '좋아요' : '싫어요'} API 호출 실패:`, apiResult.error);
+        }
+      } catch (error) {
+        error(`${reaction === 'like' ? '좋아요' : '싫어요'} API 호출 중 오류:`, error);
+      }
+    } else {
+      error('추천 결과 ID가 없어 API 호출을 건너뜁니다.');
+    }
   };
 
   // 현재 표시할 책 목록 (스트리밍 중이면 streamingBooks, 완료되면 books)
@@ -413,9 +525,9 @@ export default function Home() {
     <div className="min-h-screen bg-gradient-to-br from-[#07031e] via-[#07031e] to-[#59ffc3]/40 flex">
       {/* 왼쪽 사이드바 - 데스크톱에서만 표시 */}
       <div
-        className={`${
+        className={`hidden md:block ${
           showHistorySidebar ? 'w-80' : 'w-16'
-        } bg-gray-900 border-r border-gray-700 flex flex-col h-screen`}
+        } bg-gray-900 border-r border-gray-700 flex flex-col min-h-screen transition-all duration-300 ease-in-out`}
       >
         {/* 사이드바 헤더 */}
         <div className={`border-b border-gray-700 ${showHistorySidebar ? 'p-4' : 'p-2'}`}>
@@ -455,7 +567,7 @@ export default function Home() {
         {/* 히스토리 목록 */}
         {showHistorySidebar && (
           <>
-            <div className="p-4 flex-1 overflow-y-auto min-w-0">
+            <div className="p-4 flex-1 overflow-y-auto w-xs">
               {historyLoading ? (
                 <div className="flex items-center justify-center py-8 h-full">
                   <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
@@ -528,7 +640,7 @@ export default function Home() {
         <header className="shadow-sm">
           <div className="px-6 py-4">
             {/* 데스크톱 헤더 */}
-            <div className="hidden lg:block">
+            <div className="hidden md:block">
               <div className="flex justify-center items-center">
                 <Logo fill="#FFFFFF" />
               </div>
@@ -536,11 +648,12 @@ export default function Home() {
             </div>
 
             {/* 모바일 헤더 */}
-            <div className="lg:hidden">
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <h1 className="text-2xl font-bold text-white mb-1">FLYBOOK AI</h1>
-                  <p className="text-gray-300 text-sm">당신에게 딱 맞는 책을 AI가 찾아드립니다</p>
+            <div className="md:hidden">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10"></div>
+                <div className="flex flex-col justify-center items-center">
+                  <Logo fill="#FFFFFF" className="h-5 w-auto" />
+                  <p className="text-center text-xs text-white mt-2">당신에게 딱 맞는 📚을 추천해드립니다</p>
                 </div>
                 <button
                   onClick={() => setShowHistoryModal(true)}
@@ -562,10 +675,10 @@ export default function Home() {
 
         {/* 메인 콘텐츠 */}
         <div className="px-6 py-8 flex-1 overflow-y-auto">
-          <div className={`mx-auto ${showHistorySidebar ? 'max-w-4xl' : 'max-w-6xl'}`}>
+          <div className={`mx-auto transition-all duration-300 ease-in-out max-w-4xl`}>
             <div className="rounded-lg shadow-lg mb-8">
               <div className="mb-6">
-                <h2 className="text-2xl font-bold text-white text-center">어떤 책을 찾고 계신가요?</h2>
+                <h2 className="text-xl md:text-2xl font-bold text-white text-center">어떤 책을 찾고 계신가요?</h2>
               </div>
               <form
                 onSubmit={(e) => {
@@ -597,26 +710,32 @@ export default function Home() {
                       }
                     }}
                     placeholder="예: 퇴근길에 10분씩 가볍게 읽을 책"
-                    className="flex-1 p-4 border-none focus:outline-none text-lg leading-relaxed font-medium placeholder-gray-400 text-white bg-transparent"
+                    className="flex-1 p-4 border-none focus:outline-none text-sm md:text-lg leading-relaxed font-medium placeholder-gray-400 text-white bg-transparent"
                     disabled={loading}
                   />
                   <button
                     type="submit"
                     disabled={loading || !prompt.trim()}
-                    className="bg-[#2157e4] text-[#07031e] disabled:bg-[#1E3A8A] rounded-xl m-2 py-4 px-4 disabled:text-[#07031e] disabled:cursor-not-allowed font-bold transition-colors whitespace-nowrap"
+                    className="bg-[#2157e4] text-[#07031e] disabled:bg-[#1E3A8A] rounded-xl m-2 py-4 px-4 md:py-2 md:px-3 disabled:text-[#07031e] disabled:cursor-not-allowed font-bold transition-colors whitespace-nowrap"
                   >
                     {loading ? (
                       <div className="flex items-center justify-center">
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#07031e]"></div>
+                        <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-b-2 border-[#07031e]"></div>
                       </div>
                     ) : (
-                      <Image src="/images/search.png" alt="search" width={20} height={20} />
+                      <Image
+                        src="/images/search.png"
+                        alt="search"
+                        width={20}
+                        height={20}
+                        className="transform rotate-[20deg] w-3 h-3 md:w-4 md:h-4"
+                      />
                     )}
                   </button>
                 </div>
 
                 {/* 추천 검색어 섹션 */}
-                <div className="mt-6">
+                <div className="mt-6 h-10">
                   <RecommendKeywords onKeywordClick={handleKeywordClick} />
                 </div>
               </form>
@@ -806,49 +925,51 @@ export default function Home() {
                           </div>
                         )}
 
-                        {/* 좋아요/싫어요 버튼 */}
-                        <div className="mt-3 pt-3 border-t border-gray-200">
-                          <div className="flex items-center justify-center space-x-4">
-                            <button
-                              onClick={() => handleBookReaction(index, book.title, 'like')}
-                              className={`flex items-center space-x-1 px-3 py-2 rounded-lg transition-all duration-200 ${
-                                bookReactions[index] === 'like'
-                                  ? 'bg-green-100 text-green-700 border-2 border-green-300 shadow-lg transform -translate-y-1'
-                                  : 'text-gray-600 hover:bg-[#07031e] hover:text-white border-2 border-transparent hover:shadow-lg hover:transform hover:-translate-y-1'
-                              }`}
-                            >
-                              <svg
-                                width="20"
-                                height="20"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="icon"
+                        {/* 좋아요/싫어요 버튼 - 백엔드 저장 완료 후에만 표시 */}
+                        {currentRecommendationId && book.bookRecommendationBookId && (
+                          <div className="mt-3 pt-3 border-t border-gray-200">
+                            <div className="flex items-center justify-center space-x-4">
+                              <button
+                                onClick={() => handleBookReaction(index, book.title, 'like')}
+                                className={`flex items-center space-x-1 px-3 py-2 rounded-lg transition-all duration-200 ${
+                                  bookReactions[index] === 'like'
+                                    ? 'bg-green-100 text-green-700 border-2 border-green-300 shadow-lg transform -translate-y-1'
+                                    : 'text-gray-600 hover:bg-[#07031e] hover:text-white border-2 border-transparent hover:shadow-lg hover:transform hover:-translate-y-1'
+                                }`}
                               >
-                                <path d="M10.9153 1.83987L11.2942 1.88772L11.4749 1.91507C13.2633 2.24201 14.4107 4.01717 13.9749 5.78225L13.9261 5.95901L13.3987 7.6719C13.7708 7.67575 14.0961 7.68389 14.3792 7.70608C14.8737 7.74486 15.3109 7.82759 15.7015 8.03323L15.8528 8.11819C16.5966 8.56353 17.1278 9.29625 17.3167 10.1475L17.347 10.3096C17.403 10.69 17.3647 11.0832 17.2835 11.5098C17.2375 11.7517 17.1735 12.0212 17.096 12.3233L16.8255 13.3321L16.4456 14.7276C16.2076 15.6001 16.0438 16.2356 15.7366 16.7305L15.595 16.9346C15.2989 17.318 14.9197 17.628 14.4866 17.8408L14.2982 17.9258C13.6885 18.1774 12.9785 18.1651 11.9446 18.1651H7.33331C6.64422 18.1651 6.08726 18.1657 5.63702 18.1289C5.23638 18.0962 4.87565 18.031 4.53936 17.8867L4.39679 17.8203C3.87576 17.5549 3.43916 17.151 3.13507 16.6553L3.013 16.4366C2.82119 16.0599 2.74182 15.6541 2.7044 15.1963C2.66762 14.7461 2.66827 14.1891 2.66827 13.5V11.667C2.66827 10.9349 2.66214 10.4375 2.77569 10.0137L2.83722 9.81253C3.17599 8.81768 3.99001 8.05084 5.01397 7.77639L5.17706 7.73928C5.56592 7.66435 6.02595 7.66799 6.66632 7.66799C6.9429 7.66799 7.19894 7.52038 7.33624 7.2803L10.2562 2.16995L10.3118 2.08792C10.4544 1.90739 10.6824 1.81092 10.9153 1.83987ZM7.33136 14.167C7.33136 14.9841 7.33714 15.2627 7.39386 15.4746L7.42999 15.5918C7.62644 16.1686 8.09802 16.6134 8.69171 16.7725L8.87042 16.8067C9.07652 16.8323 9.38687 16.835 10.0003 16.835H11.9446C13.099 16.835 13.4838 16.8228 13.7903 16.6963L13.8997 16.6465C14.1508 16.5231 14.3716 16.3444 14.5433 16.1221L14.6155 16.0166C14.7769 15.7552 14.8968 15.3517 15.1624 14.378L15.5433 12.9824L15.8079 11.9922C15.8804 11.7102 15.9368 11.4711 15.9769 11.2608C16.0364 10.948 16.0517 10.7375 16.0394 10.5791L16.0179 10.4356C15.9156 9.97497 15.641 9.57381 15.2542 9.31253L15.0814 9.20999C14.9253 9.12785 14.6982 9.06544 14.2747 9.03225C13.8477 8.99881 13.2923 8.99807 12.5003 8.99807C12.2893 8.99807 12.0905 8.89822 11.9651 8.72854C11.8398 8.55879 11.8025 8.33942 11.8646 8.13772L12.6556 5.56741L12.7054 5.36331C12.8941 4.35953 12.216 3.37956 11.1878 3.2178L8.49054 7.93948C8.23033 8.39484 7.81431 8.72848 7.33136 8.88967V14.167ZM3.99835 13.5C3.99835 14.2111 3.99924 14.7044 4.03058 15.0879C4.06128 15.4636 4.11804 15.675 4.19854 15.833L4.26886 15.959C4.44517 16.2466 4.69805 16.4808 5.0003 16.6348L5.13019 16.6905C5.27397 16.7419 5.46337 16.7797 5.74542 16.8028C5.97772 16.8217 6.25037 16.828 6.58722 16.8311C6.41249 16.585 6.27075 16.3136 6.1712 16.0215L6.10968 15.8194C5.99614 15.3956 6.00128 14.899 6.00128 14.167V9.00296C5.79386 9.0067 5.65011 9.01339 5.53741 9.02737L5.3587 9.06057C4.76502 9.21965 4.29247 9.66448 4.09601 10.2412L4.06085 10.3584C4.00404 10.5705 3.99835 10.8493 3.99835 11.667V13.5Z"></path>
-                              </svg>
-                            </button>
-                            <button
-                              onClick={() => handleBookReaction(index, book.title, 'dislike')}
-                              className={`flex items-center space-x-1 px-3 py-2 rounded-lg transition-all duration-200 ${
-                                bookReactions[index] === 'dislike'
-                                  ? 'bg-red-100 text-red-700 border-2 border-red-300 shadow-lg transform -translate-y-1'
-                                  : 'text-gray-600 hover:bg-[#07031e] hover:text-white border-2 border-transparent hover:shadow-lg hover:transform hover:-translate-y-1'
-                              }`}
-                            >
-                              <svg
-                                width="20"
-                                height="20"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="icon"
+                                <svg
+                                  width="20"
+                                  height="20"
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="icon"
+                                >
+                                  <path d="M10.9153 1.83987L11.2942 1.88772L11.4749 1.91507C13.2633 2.24201 14.4107 4.01717 13.9749 5.78225L13.9261 5.95901L13.3987 7.6719C13.7708 7.67575 14.0961 7.68389 14.3792 7.70608C14.8737 7.74486 15.3109 7.82759 15.7015 8.03323L15.8528 8.11819C16.5966 8.56353 17.1278 9.29625 17.3167 10.1475L17.347 10.3096C17.403 10.69 17.3647 11.0832 17.2835 11.5098C17.2375 11.7517 17.1735 12.0212 17.096 12.3233L16.8255 13.3321L16.4456 14.7276C16.2076 15.6001 16.0438 16.2356 15.7366 16.7305L15.595 16.9346C15.2989 17.318 14.9197 17.628 14.4866 17.8408L14.2982 17.9258C13.6885 18.1774 12.9785 18.1651 11.9446 18.1651H7.33331C6.64422 18.1651 6.08726 18.1657 5.63702 18.1289C5.23638 18.0962 4.87565 18.031 4.53936 17.8867L4.39679 17.8203C3.87576 17.5549 3.43916 17.151 3.13507 16.6553L3.013 16.4366C2.82119 16.0599 2.74182 15.6541 2.7044 15.1963C2.66762 14.7461 2.66827 14.1891 2.66827 13.5V11.667C2.66827 10.9349 2.66214 10.4375 2.77569 10.0137L2.83722 9.81253C3.17599 8.81768 3.99001 8.05084 5.01397 7.77639L5.17706 7.73928C5.56592 7.66435 6.02595 7.66799 6.66632 7.66799C6.9429 7.66799 7.19894 7.52038 7.33624 7.2803L10.2562 2.16995L10.3118 2.08792C10.4544 1.90739 10.6824 1.81092 10.9153 1.83987ZM7.33136 14.167C7.33136 14.9841 7.33714 15.2627 7.39386 15.4746L7.42999 15.5918C7.62644 16.1686 8.09802 16.6134 8.69171 16.7725L8.87042 16.8067C9.07652 16.8323 9.38687 16.835 10.0003 16.835H11.9446C13.099 16.835 13.4838 16.8228 13.7903 16.6963L13.8997 16.6465C14.1508 16.5231 14.3716 16.3444 14.5433 16.1221L14.6155 16.0166C14.7769 15.7552 14.8968 15.3517 15.1624 14.378L15.5433 12.9824L15.8079 11.9922C15.8804 11.7102 15.9368 11.4711 15.9769 11.2608C16.0364 10.948 16.0517 10.7375 16.0394 10.5791L16.0179 10.4356C15.9156 9.97497 15.641 9.57381 15.2542 9.31253L15.0814 9.20999C14.9253 9.12785 14.6982 9.06544 14.2747 9.03225C13.8477 8.99881 13.2923 8.99807 12.5003 8.99807C12.2893 8.99807 12.0905 8.89822 11.9651 8.72854C11.8398 8.55879 11.8025 8.33942 11.8646 8.13772L12.6556 5.56741L12.7054 5.36331C12.8941 4.35953 12.216 3.37956 11.1878 3.2178L8.49054 7.93948C8.23033 8.39484 7.81431 8.72848 7.33136 8.88967V14.167ZM3.99835 13.5C3.99835 14.2111 3.99924 14.7044 4.03058 15.0879C4.06128 15.4636 4.11804 15.675 4.19854 15.833L4.26886 15.959C4.44517 16.2466 4.69805 16.4808 5.0003 16.6348L5.13019 16.6905C5.27397 16.7419 5.46337 16.7797 5.74542 16.8028C5.97772 16.8217 6.25037 16.828 6.58722 16.8311C6.41249 16.585 6.27075 16.3136 6.1712 16.0215L6.10968 15.8194C5.99614 15.3956 6.00128 14.899 6.00128 14.167V9.00296C5.79386 9.0067 5.65011 9.01339 5.53741 9.02737L5.3587 9.06057C4.76502 9.21965 4.29247 9.66448 4.09601 10.2412L4.06085 10.3584C4.00404 10.5705 3.99835 10.8493 3.99835 11.667V13.5Z"></path>
+                                </svg>
+                              </button>
+                              <button
+                                onClick={() => handleBookReaction(index, book.title, 'dislike')}
+                                className={`flex items-center space-x-1 px-3 py-2 rounded-lg transition-all duration-200 ${
+                                  bookReactions[index] === 'dislike'
+                                    ? 'bg-red-100 text-red-700 border-2 border-red-300 shadow-lg transform -translate-y-1'
+                                    : 'text-gray-600 hover:bg-[#07031e] hover:text-white border-2 border-transparent hover:shadow-lg hover:transform hover:-translate-y-1'
+                                }`}
                               >
-                                <path d="M12.6687 5.83304C12.6687 5.22006 12.6649 4.91019 12.6394 4.70413L12.6062 4.52542C12.4471 3.93179 12.0022 3.45922 11.4255 3.26272L11.3083 3.22757C11.0963 3.17075 10.8175 3.16507 9.99974 3.16507H8.0554C7.04558 3.16507 6.62456 3.17475 6.32982 3.26175L6.2097 3.30374C5.95005 3.41089 5.71908 3.57635 5.53392 3.78616L5.45677 3.87796C5.30475 4.0748 5.20336 4.33135 5.03392 4.91702L4.83763 5.6221L4.45677 7.01761C4.24829 7.78204 4.10326 8.31846 4.02318 8.73929C3.94374 9.15672 3.94298 9.39229 3.98119 9.56448L4.03587 9.75784C4.18618 10.1996 4.50043 10.5702 4.91771 10.7901L5.05052 10.8477C5.20009 10.9014 5.40751 10.9429 5.72533 10.9678C6.15231 11.0012 6.70771 11.002 7.49974 11.002C7.71076 11.002 7.90952 11.1018 8.0349 11.2715C8.14465 11.4201 8.18683 11.6067 8.15404 11.7862L8.13548 11.8623L7.34447 14.4326C7.01523 15.5033 7.71404 16.6081 8.81126 16.7813L11.5095 12.0606L11.5827 11.9405C11.8445 11.5461 12.2289 11.2561 12.6687 11.1094V5.83304ZM17.3318 8.33304C17.3318 8.97366 17.3364 9.43432 17.2615 9.82327L17.2234 9.98538C16.949 11.0094 16.1821 11.8233 15.1872 12.1621L14.9861 12.2237C14.5624 12.3372 14.0656 12.3321 13.3337 12.3321C13.0915 12.3321 12.8651 12.4453 12.7204 12.6348L12.6638 12.7198L9.74388 17.8301C9.61066 18.0631 9.35005 18.1935 9.08372 18.1602L8.70579 18.1123C6.75379 17.8682 5.49542 15.9213 6.07396 14.041L6.60033 12.3272C6.22861 12.3233 5.90377 12.3161 5.62083 12.294C5.18804 12.26 4.79914 12.1931 4.44701 12.0391L4.29857 11.9668C3.52688 11.5605 2.95919 10.8555 2.72533 10.0205L2.68333 9.85257C2.58769 9.42154 2.62379 8.97768 2.71654 8.49026C2.80865 8.00634 2.97082 7.41139 3.17357 6.668L3.55443 5.27249L3.74583 4.58011C3.9286 3.94171 4.10186 3.45682 4.40404 3.06546L4.53685 2.9053C4.85609 2.54372 5.25433 2.25896 5.70189 2.07425L5.93626 1.99222C6.49455 1.82612 7.15095 1.83499 8.0554 1.83499H12.6667C13.3558 1.83499 13.9128 1.83434 14.363 1.87112C14.8208 1.90854 15.2266 1.98789 15.6033 2.17972L15.821 2.30179C16.317 2.6059 16.7215 3.04226 16.987 3.56351L17.0535 3.70608C17.1977 4.04236 17.2629 4.40311 17.2956 4.80374C17.3324 5.25398 17.3318 5.81094 17.3318 6.50003V8.33304ZM13.9978 10.9961C14.3321 10.9901 14.5013 10.977 14.6413 10.9395L14.7585 10.9033C15.3353 10.7069 15.7801 10.2353 15.9392 9.64163L15.9724 9.46292C15.998 9.25682 16.0017 8.94657 16.0017 8.33304V6.50003C16.0017 5.78899 16.0008 5.29566 15.9695 4.91214C15.9464 4.6301 15.9086 4.44069 15.8572 4.2969L15.8015 4.16702C15.6475 3.86478 15.4133 3.6119 15.1257 3.43558L14.9997 3.36526C14.8418 3.28477 14.6302 3.228 14.2546 3.19729C14.0221 3.1783 13.7491 3.17109 13.4118 3.168C13.6267 3.47028 13.7914 3.81126 13.8904 4.18069L13.9275 4.34378C13.981 4.62163 13.9947 4.93582 13.9978 5.3262V10.9961Z"></path>
-                              </svg>
-                            </button>
+                                <svg
+                                  width="20"
+                                  height="20"
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="icon"
+                                >
+                                  <path d="M12.6687 5.83304C12.6687 5.22006 12.6649 4.91019 12.6394 4.70413L12.6062 4.52542C12.4471 3.93179 12.0022 3.45922 11.4255 3.26272L11.3083 3.22757C11.0963 3.17075 10.8175 3.16507 9.99974 3.16507H8.0554C7.04558 3.16507 6.62456 3.17475 6.32982 3.26175L6.2097 3.30374C5.95005 3.41089 5.71908 3.57635 5.53392 3.78616L5.45677 3.87796C5.30475 4.0748 5.20336 4.33135 5.03392 4.91702L4.83763 5.6221L4.45677 7.01761C4.24829 7.78204 4.10326 8.31846 4.02318 8.73929C3.94374 9.15672 3.94298 9.39229 3.98119 9.56448L4.03587 9.75784C4.18618 10.1996 4.50043 10.5702 4.91771 10.7901L5.05052 10.8477C5.20009 10.9014 5.40751 10.9429 5.72533 10.9678C6.15231 11.0012 6.70771 11.002 7.49974 11.002C7.71076 11.002 7.90952 11.1018 8.0349 11.2715C8.14465 11.4201 8.18683 11.6067 8.15404 11.7862L8.13548 11.8623L7.34447 14.4326C7.01523 15.5033 7.71404 16.6081 8.81126 16.7813L11.5095 12.0606L11.5827 11.9405C11.8445 11.5461 12.2289 11.2561 12.6687 11.1094V5.83304ZM17.3318 8.33304C17.3318 8.97366 17.3364 9.43432 17.2615 9.82327L17.2234 9.98538C16.949 11.0094 16.1821 11.8233 15.1872 12.1621L14.9861 12.2237C14.5624 12.3372 14.0656 12.3321 13.3337 12.3321C13.0915 12.3321 12.8651 12.4453 12.7204 12.6348L12.6638 12.7198L9.74388 17.8301C9.61066 18.0631 9.35005 18.1935 9.08372 18.1602L8.70579 18.1123C6.75379 17.8682 5.49542 15.9213 6.07396 14.041L6.60033 12.3272C6.22861 12.3233 5.90377 12.3161 5.62083 12.294C5.18804 12.26 4.79914 12.1931 4.44701 12.0391L4.29857 11.9668C3.52688 11.5605 2.95919 10.8555 2.72533 10.0205L2.68333 9.85257C2.58769 9.42154 2.62379 8.97768 2.71654 8.49026C2.80865 8.00634 2.97082 7.41139 3.17357 6.668L3.55443 5.27249L3.74583 4.58011C3.9286 3.94171 4.10186 3.45682 4.40404 3.06546L4.53685 2.9053C4.85609 2.54372 5.25433 2.25896 5.70189 2.07425L5.93626 1.99222C6.49455 1.82612 7.15095 1.83499 8.0554 1.83499H12.6667C13.3558 1.83499 13.9128 1.83434 14.363 1.87112C14.8208 1.90854 15.2266 1.98789 15.6033 2.17972L15.821 2.30179C16.317 2.6059 16.7215 3.04226 16.987 3.56351L17.0535 3.70608C17.1977 4.04236 17.2629 4.40311 17.2956 4.80374C17.3324 5.25398 17.3318 5.81094 17.3318 6.50003V8.33304ZM13.9978 10.9961C14.3321 10.9901 14.5013 10.977 14.6413 10.9395L14.7585 10.9033C15.3353 10.7069 15.7801 10.2353 15.9392 9.64163L15.9724 9.46292C15.998 9.25682 16.0017 8.94657 16.0017 8.33304V6.50003C16.0017 5.78899 16.0008 5.29566 15.9695 4.91214C15.9464 4.6301 15.9086 4.44069 15.8572 4.2969L15.8015 4.16702C15.6475 3.86478 15.4133 3.6119 15.1257 3.43558L14.9997 3.36526C14.8418 3.28477 14.6302 3.228 14.2546 3.19729C14.0221 3.1783 13.7491 3.17109 13.4118 3.168C13.6267 3.47028 13.7914 3.81126 13.8904 4.18069L13.9275 4.34378C13.981 4.62163 13.9947 4.93582 13.9978 5.3262V10.9961Z"></path>
+                                </svg>
+                              </button>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     ))}
                   </div>

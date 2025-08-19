@@ -15,30 +15,24 @@ export async function POST(request) {
       );
     }
 
-    log('추천결과 저장 요청:', {
-      userQuery: recommendationData.userQuery,
-      recommendationType: recommendationData.recommendationType,
-      bookCount: recommendationData.books?.length || 0,
-    });
+    const result = await saveRecommendationResult(recommendationData);
 
-    // const result = await saveRecommendationResult(recommendationData);
-
-    // if (result.success) {
-    //   return Response.json({
-    //     success: true,
-    //     message: '추천결과가 성공적으로 저장되었습니다.',
-    //     data: result.data,
-    //   });
-    // } else {
-    //   return Response.json(
-    //     {
-    //       success: false,
-    //       message: '추천결과 저장에 실패했습니다.',
-    //       error: result.error,
-    //     },
-    //     { status: 500 }
-    //   );
-    // }
+    if (result.success) {
+      return Response.json({
+        success: true,
+        message: '추천결과가 성공적으로 저장되었습니다.',
+        data: result.data,
+      });
+    } else {
+      return Response.json(
+        {
+          success: false,
+          message: '추천결과 저장에 실패했습니다.',
+          error: result.error,
+        },
+        { status: 500 }
+      );
+    }
   } catch (error) {
     error('추천결과 저장 API 오류:', error);
     return Response.json(

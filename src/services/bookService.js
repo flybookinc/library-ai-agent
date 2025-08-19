@@ -1,5 +1,6 @@
 import { log, error } from '../lib/logger';
 import { extractMainTitle } from '../lib/bookUtils';
+import { safeStringify } from '../lib/jsonUtils';
 
 /**
  * ISBN으로 책 번호 찾기 (API 사용)
@@ -24,7 +25,7 @@ export async function findBookIdByIsbn(isbn) {
     const result = await response.json();
 
     // API 응답 구조 확인
-    if (result.error !== 0) {
+    if (result.status !== 'success') {
       error(`API error: ${result.message}`);
       return null;
     }
@@ -86,6 +87,7 @@ export async function searchBooksOnAladin(bookTitle) {
     }
 
     const bookData = {
+      id: bookId,
       title: book.title,
       author: book.author,
       cover: book.cover,
@@ -238,24 +240,20 @@ export async function saveRecommendationResult(recommendationData) {
     const payload = {
       userQuery: recommendationData.userQuery,
       books: recommendationData.books,
-      recommendationType: recommendationData.recommendationType || 'general',
-      metadata: recommendationData.metadata || {},
+      originalRecommendations: recommendationData.originalRecommendations,
+      ment: recommendationData.ment,
       timestamp: new Date().toISOString(),
     };
 
-    log('Saving recommendation result:', {
-      userQuery: payload.userQuery,
-      bookCount: payload.books.length,
-      recommendationType: payload.recommendationType,
-    });
+    log('payload', payload);
 
-    const response = await fetch('https://mapi.flybook.kr/book-recommend/save-result', {
+    const response = await fetch('https://mapi.flybook.kr/book-recommendation/save-result', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: safeStringify(payload),
     });
 
     if (!response.ok) {
@@ -266,10 +264,11 @@ export async function saveRecommendationResult(recommendationData) {
 
     const result = await response.json();
     log('추천결과 저장 성공:', result);
+    log('추천결과 저장 성공:', result.data.books);
 
     return {
       success: true,
-      data: result,
+      data: result.data,
       message: '추천결과가 성공적으로 저장되었습니다.',
     };
   } catch (error) {

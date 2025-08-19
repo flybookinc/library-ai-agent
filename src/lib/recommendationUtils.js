@@ -42,34 +42,19 @@ export async function saveRecommendationToServer(recommendationData) {
  * AI 추천 결과를 한번에 저장하는 통합 헬퍼 함수
  * @param {string} userQuery - 사용자 검색어
  * @param {Array} books - 추천된 책 목록
- * @param {string} recommendations - AI 추천 텍스트
  * @param {string} ment - 추천맨트 (선택사항)
- * @param {Array} keywords - 사용된 키워드 (선택사항)
- * @param {string} searchQuery - 검색 쿼리 (선택사항)
  * @returns {Promise<Object>} 저장 결과
  */
-export async function saveAIRecommendationComplete(
-  userQuery,
-  books,
-  recommendations = '',
-  ment = null,
-  keywords = [],
-  searchQuery = null
-) {
+export async function saveAIRecommendationComplete(userQuery, books, recommendations = '', ment = null) {
   return saveRecommendationToServer({
     userQuery,
-    books,
-    recommendationType: 'ai_recommendation_complete',
-    metadata: {
-      totalBooks: books.length,
-      originalRecommendations: recommendations,
-      ment: ment,
-      keywords: keywords,
-      searchQuery: searchQuery,
-      hasMent: !!ment,
-      hasKeywords: keywords.length > 0,
-      hasSearchQuery: !!searchQuery,
-      sessionType: 'complete_ai_recommendation',
-    },
+    books: books
+      .filter((book) => book.id) // book.id가 없는 항목 필터링
+      .map((book) => ({
+        id: book.id,
+        reason: book.recommendationReason,
+      })),
+    originalRecommendations: recommendations,
+    ment: ment,
   });
 }

@@ -33,6 +33,58 @@ export function extractMainTitle(fullTitle) {
   // 《》 특수문자 제거
   mainTitle = mainTitle.replace(/[《》]/g, '').trim();
 
+  // 『』 특수문자 제거
+  mainTitle = mainTitle.replace(/[『』]/g, '').trim();
+
+  // 추가 특수문자 제거
+  // 따옴표 제거 (한글/영문 따옴표 모두)
+  mainTitle = mainTitle.replace(/[""'""'']/g, '').trim();
+
+  // 별표 제거
+  mainTitle = mainTitle.replace(/\*+/g, '').trim();
+
+  // 언더스코어 제거
+  mainTitle = mainTitle.replace(/_+/g, '').trim();
+
+  // 백틱 제거
+  mainTitle = mainTitle.replace(/`+/g, '').trim();
+
+  // 파이프 제거
+  mainTitle = mainTitle.replace(/\|+/g, '').trim();
+
+  // 등호 제거
+  mainTitle = mainTitle.replace(/=+/g, '').trim();
+
+  // 플러스 제거
+  mainTitle = mainTitle.replace(/\+/g, '').trim();
+
+  // 앰퍼샌드 제거
+  mainTitle = mainTitle.replace(/&/g, '').trim();
+
+  // 퍼센트 제거
+  mainTitle = mainTitle.replace(/%/g, '').trim();
+
+  // 달러 기호 제거
+  mainTitle = mainTitle.replace(/\$/g, '').trim();
+
+  // 골뱅이 제거
+  mainTitle = mainTitle.replace(/@/g, '').trim();
+
+  // 캐럿 제거
+  mainTitle = mainTitle.replace(/\^/g, '').trim();
+
+  // 물결표 제거
+  mainTitle = mainTitle.replace(/~/g, '').trim();
+
+  // 세미콜론 제거
+  mainTitle = mainTitle.replace(/;/g, '').trim();
+
+  // 쉼표 제거
+  mainTitle = mainTitle.replace(/,/g, '').trim();
+
+  // 점 제거 (마침표는 유지)
+  mainTitle = mainTitle.replace(/\.{2,}/g, '').trim();
+
   // 연속된 공백을 하나로 정리
   mainTitle = mainTitle.replace(/\s+/g, ' ').trim();
 
