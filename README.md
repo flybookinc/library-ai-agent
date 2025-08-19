@@ -11,6 +11,7 @@ Google Gemini AI를 활용한 맞춤형 도서추천 애플리케이션입니다
 - 책 요약 링크 제공 (m.flybook.kr/book/{id}/summary)
 - 서초구립도서관 추천 검색어 API 연동
 - 추천 검색어를 통한 빠른 검색
+- **추천결과 백엔드 서버 저장 기능**
 - 반응형 웹 디자인
 - 실시간 추천 결과 표시
 
@@ -88,8 +89,16 @@ src/
 │   ├── api/
 │   │   ├── recommend/
 │   │   │   └── route.js      # 도서 추천 API
-│   │   └── recommend-keywords/
-│   │       └── route.js      # 추천 검색어 API
+│   │   ├── recommend-keywords/
+│   │   │   └── route.js      # 추천 검색어 API
+│   │   ├── recommend-ment/
+│   │   │   └── route.js      # 추천맨트 API
+│   │   ├── search-books/
+│   │   │   └── route.js      # 도서 검색 API
+│   │   ├── save-recommendation/
+│   │   │   └── route.js      # 개별 추천결과 저장 API
+│   │   └── save-complete-recommendation/
+│   │       └── route.js      # 완전한 추천결과 저장 API
 │   ├── globals.css           # 전역 스타일
 │   ├── layout.js             # 루트 레이아웃
 │   └── page.js               # 메인 페이지
@@ -97,8 +106,14 @@ src/
 │   ├── GoogleAnalytics.js    # Google Analytics 컴포넌트
 │   ├── RecommendKeywords.js  # 추천 검색어 컴포넌트
 │   └── TypingAnimation.js    # 타이핑 애니메이션 컴포넌트
+├── services/
+│   ├── aiService.js          # AI 추천 서비스
+│   ├── bookService.js        # 도서 관련 서비스
+│   ├── keywordService.js     # 키워드 서비스
+│   └── mentService.js        # 추천맨트 서비스
 └── lib/
-    └── recommendKeywords.js  # 추천 검색어 서비스
+    ├── recommendKeywords.js  # 추천 검색어 서비스
+    ├── recommendationUtils.js # 개별 추천결과 저장 유틸리티
 ```
 
 ## 사용 방법
@@ -107,6 +122,45 @@ src/
 2. 추천 검색어를 클릭하여 빠르게 검색하거나 직접 입력
 3. "도서 추천받기" 버튼 클릭
 4. AI가 추천하는 도서 목록 확인
+5. 추천결과 확인 후 "결과 저장" 버튼으로 백엔드에 저장
+
+## 프론트엔드에서 추천결과 저장 예시
+
+```javascript
+import { saveAIRecommendationSession } from '../lib/completeRecommendationUtils';
+// 또는
+import { saveAIRecommendationComplete } from '../lib/recommendationUtils';
+
+// AI 추천 세션 완료 후 한번에 저장
+const handleSaveRecommendation = async () => {
+  const result = await saveAIRecommendationSession(
+    userQuery, // 사용자 검색어
+    recommendedBooks, // 추천된 책 목록
+    aiRecommendations, // AI 추천 텍스트
+    ment, // 추천맨트 (선택사항)
+    usedKeywords, // 사용된 키워드 (선택사항)
+    searchQuery // 검색 쿼리 (선택사항)
+  );
+
+  if (result.success) {
+    console.log('추천결과 저장 성공');
+  } else {
+    console.error('저장 실패:', result.error);
+  }
+};
+
+// 통합 저장
+const handleSaveComplete = async () => {
+  const result = await saveAIRecommendationComplete(
+    userQuery,
+    recommendedBooks,
+    aiRecommendations,
+    ment,
+    usedKeywords,
+    searchQuery
+  );
+};
+```
 
 ## API 엔드포인트
 
@@ -119,6 +173,36 @@ src/
 
 - **GET** `/api/recommend-keywords`
   - 기본 도서관 코드(111377)로 추천 검색어를 가져옵니다
+
+### 추천결과 저장 API
+
+- **POST** `/api/save-complete-recommendation`
+
+  - 요청 본문:
+    ```json
+    {
+      "userQuery": "사용자 검색어",
+      "books": [책 목록],
+      "ment": "추천맨트",
+      "recommendations": "AI 추천 텍스트",
+      "keywords": [키워드 목록],
+      "searchQuery": "검색 쿼리",
+      "recommendationType": "ai_recommendation_complete|search_session|keywords_session|ment_session",
+      "metadata": { 추가 메타데이터 }
+    }
+    ```
+  - 프론트엔드에서 완전한 추천결과를 한번에 저장합니다
+
+- **POST** `/api/save-recommendation`
+
+  - 개별 추천결과를 저장하는 API (기존)
+  - `recommendationType`: `ai_recommendation_complete`로 통합 저장 가능
+
+### 기타 API
+
+- **POST** `/api/recommend` - AI 도서 추천
+- **POST** `/api/recommend-ment` - 추천맨트 생성
+- **GET** `/api/search-books` - 도서 검색
 
 ### 테스트 페이지
 

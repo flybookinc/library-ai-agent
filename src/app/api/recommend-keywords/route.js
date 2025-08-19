@@ -1,49 +1,11 @@
-import { log, error } from '../../../lib/logger';
+import { error, log } from '../../../lib/logger';
+import { getRecommendKeywords } from '../../../services/keywordService';
 
 export async function POST(request) {
   try {
     const { libCode = '111377' } = await request.json();
 
-    // 서초구립도서관 추천 검색어 API 호출
-    const response = await fetch('https://www.seocholib.or.kr/api/bookq/sentences/recommend/list', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        libCode: libCode,
-      }),
-    });
-
-    if (!response.ok) {
-      error(`API request failed: ${response.status} ${response.statusText}`);
-      return Response.json(
-        {
-          message: '추천 검색어를 가져오는 중 오류가 발생했습니다.',
-          error: `HTTP ${response.status}`,
-        },
-        { status: response.status }
-      );
-    }
-
-    const data = await response.json();
-    log('서초구립도서관 API 원본 응답:', data);
-
-    // API 응답 구조 확인 및 에러 처리
-    if (data.error || data.errorCode || (data.result && data.result.code !== 'Y')) {
-      error('API error:', data.error || data.errorCode || data.result?.message);
-      return Response.json(
-        {
-          message: '추천 검색어 API에서 오류가 발생했습니다.',
-          error: data.error || data.errorCode || data.result?.message,
-        },
-        { status: 400 }
-      );
-    }
-
-    // contents.list에서 추천 검색어 추출
-    const keywords = data.contents?.list || [];
-    log('추출된 추천 검색어:', keywords);
+    const keywords = await getRecommendKeywords(libCode);
 
     return Response.json({
       success: true,
@@ -65,44 +27,7 @@ export async function POST(request) {
 // GET 요청도 지원 (기본 libCode 사용)
 export async function GET() {
   try {
-    const response = await fetch('https://www.seocholib.or.kr/api/bookq/sentences/recommend/list', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        libCode: '111377',
-      }),
-    });
-
-    if (!response.ok) {
-      error(`API request failed: ${response.status} ${response.statusText}`);
-      return Response.json(
-        {
-          message: '추천 검색어를 가져오는 중 오류가 발생했습니다.',
-          error: `HTTP ${response.status}`,
-        },
-        { status: response.status }
-      );
-    }
-
-    const data = await response.json();
-    log('서초구립도서관 API 원본 응답 (GET):', data);
-
-    if (data.error || data.errorCode || (data.result && data.result.code !== 'Y')) {
-      error('API error:', data.error || data.errorCode || data.result?.message);
-      return Response.json(
-        {
-          message: '추천 검색어 API에서 오류가 발생했습니다.',
-          error: data.error || data.errorCode || data.result?.message,
-        },
-        { status: 400 }
-      );
-    }
-
-    // contents.list에서 추천 검색어 추출
-    const keywords = data.contents?.list || [];
-    log('추출된 추천 검색어 (GET):', keywords);
+    const keywords = await getRecommendKeywords('111377');
 
     return Response.json({
       success: true,
