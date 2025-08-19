@@ -678,7 +678,7 @@ export default function Home() {
           <div className={`mx-auto transition-all duration-300 ease-in-out max-w-4xl`}>
             <div className="rounded-lg shadow-lg mb-8">
               <div className="mb-6">
-                <h2 className="text-xl md:text-2xl font-bold text-white text-center">어떤 책을 찾고 계신가요?</h2>
+                <h2 className="text-3xl font-bold text-white text-center">어떤 책을 찾고 계신가요?</h2>
               </div>
               <form
                 onSubmit={(e) => {
@@ -710,17 +710,17 @@ export default function Home() {
                       }
                     }}
                     placeholder="예: 퇴근길에 10분씩 가볍게 읽을 책"
-                    className="flex-1 p-4 border-none focus:outline-none text-sm md:text-lg leading-relaxed font-medium placeholder-gray-400 text-white bg-transparent"
+                    className="flex-1 p-4 border-none focus:outline-none text-lg leading-relaxed font-medium placeholder-gray-400 text-white bg-transparent"
                     disabled={loading}
                   />
                   <button
                     type="submit"
                     disabled={loading || !prompt.trim()}
-                    className="bg-[#2157e4] text-[#07031e] disabled:bg-[#1E3A8A] rounded-xl m-2 py-4 px-4 md:py-2 md:px-3 disabled:text-[#07031e] disabled:cursor-not-allowed font-bold transition-colors whitespace-nowrap"
+                    className="bg-[#2157e4] text-[#07031e] disabled:bg-[#1E3A8A] rounded-xl m-2 py-4 px-4 disabled:text-[#07031e] disabled:cursor-not-allowed font-bold transition-colors whitespace-nowrap"
                   >
                     {loading ? (
                       <div className="flex items-center justify-center">
-                        <div className="animate-spin rounded-full h-3 w-3 md:h-4 md:w-4 border-b-2 border-[#07031e]"></div>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#07031e]"></div>
                       </div>
                     ) : (
                       <Image
@@ -728,7 +728,7 @@ export default function Home() {
                         alt="search"
                         width={20}
                         height={20}
-                        className="transform rotate-[20deg] w-3 h-3 md:w-4 md:h-4"
+                        className="transform rotate-[20deg] -translate-y-[2px]"
                       />
                     )}
                   </button>
