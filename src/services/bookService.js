@@ -96,7 +96,7 @@ export async function searchBooksOnAladin(bookTitle) {
       isbn13: book.isbn13,
       publisher: book.publisher,
       pubDate: book.pubDate,
-      price: book.priceStandard,
+      price: book.priceSales,
       page: bookInfo?.page,
       detailLink: bookInfo?.detailLink,
       summaryLink: bookInfo?.summaryLink,

@@ -51,3 +51,30 @@ export const dislikeBookRecommendation = async (bookRecommendationId, bookRecomm
     return { success: false, error: error.message };
   }
 };
+
+/**
+ * 도서 추천에 대한 좋아요/싫어요 취소 API 호출
+ * @param {string} bookRecommendationId - 도서 추천 ID
+ * @param {string} bookRecommendationBookId - 도서 추천 책 ID
+ * @returns {Promise<Object>} API 응답 결과
+ */
+export const cancelBookReaction = async (bookRecommendationId, bookRecommendationBookId) => {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/book-recommendation/${bookRecommendationId}/book/${bookRecommendationBookId}/cancel`,
+      {
+        method: 'DELETE',
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return { success: true, data };
+  } catch (error) {
+    console.error('좋아요/싫어요 취소 API 호출 실패:', error);
+    return { success: false, error: error.message };
+  }
+};
