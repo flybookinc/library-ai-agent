@@ -50,6 +50,7 @@ export default function Home() {
   const resultsRef = useRef(null);
   const booksCompletedRef = useRef(false); // 책 추천 완료 상태 추적
   const currentMentRef = useRef(''); // 현재 추천맨트 값 추적
+  const recommendationsRef = useRef(''); // recommendations 데이터 ref 저장
 
   // 로컬 스토리지에서 히스토리 불러오기
   useEffect(() => {
@@ -96,12 +97,39 @@ export default function Home() {
     if (!prompt.trim() || booksToUse.length === 0) return;
 
     try {
-      log('saveRecommendationToServer');
-      log(recommendations);
+      // ref에서 recommendations 데이터 가져오기 (상태보다 안정적)
+      let recommendationsData = recommendationsRef.current || recommendations;
+
+      // recommendations 데이터가 없으면 잠시 대기 (최대 3초)
+      if (!recommendationsData) {
+        log('recommendations 데이터가 없어 대기 중...');
+        for (let i = 0; i < 30; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          recommendationsData = recommendationsRef.current || recommendations;
+          if (recommendationsData) {
+            log('recommendations 데이터 확인됨');
+            break;
+          }
+        }
+      }
+
+      // 여전히 데이터가 없으면 빈 문자열로 처리
+      if (!recommendationsData) {
+        log('recommendations 데이터를 찾을 수 없어 빈 문자열로 처리');
+        recommendationsData = '';
+      }
+
+      log('API 호출 데이터:', {
+        prompt: prompt.trim(),
+        booksCount: booksToUse.length,
+        recommendationsLength: recommendationsData.length,
+        ment: currentMentRef.current,
+      });
+
       const result = await saveAIRecommendationComplete(
         prompt.trim(),
         booksToUse,
-        recommendations,
+        recommendationsData,
         currentMentRef.current
       );
 
@@ -196,6 +224,7 @@ export default function Home() {
     setBookReactions({}); // 도서 반응 상태 초기화
     booksCompletedRef.current = false; // 책 추천 완료 플래그 초기화
     currentMentRef.current = ''; // 추천맨트 ref 초기화
+    recommendationsRef.current = ''; // recommendations ref 초기화
 
     // 부드러운 스크롤로 결과 영역으로 이동
     setTimeout(() => {
@@ -308,7 +337,9 @@ export default function Home() {
                   break;
                 case 'recommendations':
                   log('setRecommendations++');
+
                   setRecommendations(data.data);
+                  recommendationsRef.current = data.data; // ref에도 저장
                   break;
                 case 'book':
                   log('Received book data:', data.data);
@@ -332,6 +363,12 @@ export default function Home() {
                       value: data.data.books.length,
                       custom_parameter: prompt.trim(),
                     });
+                  }
+
+                  // recommendations 데이터가 ref에 저장되어 있는지 확인
+                  if (!recommendationsRef.current && recommendations) {
+                    recommendationsRef.current = recommendations;
+                    log('complete 시점에서 recommendations ref 업데이트');
                   }
 
                   // 추천도서 결과가 complete된 시점에 히스토리에 저장
