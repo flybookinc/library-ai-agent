@@ -36,6 +36,7 @@ export async function findBookIdByIsbn(isbn) {
     return {
       id: data.id || null,
       page: data.page || null,
+      bookImg: data.bookImg || null,
       hasSummary: data.hasBookSummary || false,
       detailLink: data.detailLink,
       summaryLink: data.summaryLink
