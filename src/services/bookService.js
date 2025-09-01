@@ -90,7 +90,6 @@ export async function searchBooksOnAladin(bookTitle) {
       id: bookId,
       title: book.title,
       author: book.author,
-      cover: book.cover,
       description: book.description,
       isbn: book.isbn,
       isbn13: book.isbn13,
@@ -98,6 +97,7 @@ export async function searchBooksOnAladin(bookTitle) {
       pubDate: book.pubDate,
       price: book.priceSales,
       page: bookInfo?.page,
+      cover: bookInfo?.bookImg ? bookInfo?.bookImg : book.cover?.replace('coversum', 'cover500'),
       detailLink: bookInfo?.detailLink,
       summaryLink: bookInfo?.summaryLink,
     };
@@ -207,7 +207,7 @@ export async function searchBooks(query, maxResults = 5) {
     const books = data.item.map((book) => ({
       title: book.title,
       author: book.author,
-      cover: book.cover,
+      cover: book.cover?.replace('coversum', 'cover500'),
       description: book.description,
       isbn: book.isbn,
       publisher: book.publisher,
