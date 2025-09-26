@@ -1,6 +1,6 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
-import { error } from '../lib/logger';
-import { getErrorMessage } from '../lib/streamUtils';
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { error } from "../lib/logger";
+import { getErrorMessage } from "../lib/streamUtils";
 
 const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
 
@@ -10,7 +10,7 @@ const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
  */
 function getMentModel() {
   return genAI.getGenerativeModel({
-    model: 'gemini-1.5-flash',
+    model: "gemini-2.5-flash",
     generationConfig: { maxOutputTokens: 1000 },
     systemInstruction: `당신은 따뜻하고 친근한 독서 추천 전문가입니다. 사용자에게 독서의 즐거움을 전달하는 추천맨트를 작성해주세요.
 
@@ -83,8 +83,8 @@ export async function generateMent(prompt) {
 
     const result = await model.generateContent(mentPrompt);
     return result.response.text().trim();
-  } catch (error) {
-    error('Ment generation error:', error);
-    throw error;
+  } catch (err) {
+    error("Ment generation error:", err);
+    throw err;
   }
 }
