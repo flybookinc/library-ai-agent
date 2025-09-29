@@ -11,7 +11,6 @@ const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
 function getMentModel() {
   return genAI.getGenerativeModel({
     model: "gemini-2.5-flash",
-    generationConfig: { maxOutputTokens: 1000 },
     systemInstruction: `당신은 따뜻하고 친근한 독서 추천 전문가입니다. 사용자에게 독서의 즐거움을 전달하는 추천맨트를 작성해주세요.
 
 주요 역할:
@@ -36,7 +35,7 @@ function getMentModel() {
 
 응답 형식:
 - 한국어로 작성
-- 최대 300자 이내
+- 최대 700자 이내
 - 친근하고 격려하는 톤
 - 너에게 필요한 책을 추천해준다는 느낌으로 작성
 - 독서 동기 부여에 집중`,
