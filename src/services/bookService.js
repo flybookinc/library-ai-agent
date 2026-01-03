@@ -37,6 +37,8 @@ export async function findBookIdByIsbn(isbn) {
       id: data.id || null,
       page: data.page || null,
       bookImg: data.bookImg || null,
+      avgRating: data.avgRating || null,
+      bookReadCount: data.bookReadCount || null,
       hasSummary: data.hasBookSummary || false,
       detailLink: data.detailLink,
       summaryLink: data.summaryLink
@@ -60,11 +62,10 @@ export async function searchBooksOnAladin(bookTitle) {
     const mainTitle = extractMainTitle(bookTitle);
     log(`Original title: "${bookTitle}" -> Main title: "${mainTitle}"`);
 
-    const aladinUrl = `http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${
-      process.env.ALADIN_API_KEY
-    }&Query=${encodeURIComponent(
-      mainTitle
-    )}&QueryType=Title&MaxResults=1&start=1&SearchTarget=Book&output=js&Version=20131101`;
+    const aladinUrl = `http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${process.env.ALADIN_API_KEY
+      }&Query=${encodeURIComponent(
+        mainTitle
+      )}&QueryType=Title&MaxResults=1&start=1&SearchTarget=Book&output=js&Version=20131101`;
 
     const response = await fetch(aladinUrl);
     const data = await response.json();
@@ -191,11 +192,10 @@ export async function searchBooks(query, maxResults = 5) {
     }
 
     // 알라딘 API 엔드포인트
-    const aladinUrl = `http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${
-      process.env.ALADIN_API_KEY
-    }&Query=${encodeURIComponent(
-      query
-    )}&QueryType=Title&MaxResults=${maxResults}&start=1&SearchTarget=Book&output=js&Version=20131101`;
+    const aladinUrl = `http://www.aladin.co.kr/ttb/api/ItemSearch.aspx?ttbkey=${process.env.ALADIN_API_KEY
+      }&Query=${encodeURIComponent(
+        query
+      )}&QueryType=Title&MaxResults=${maxResults}&start=1&SearchTarget=Book&output=js&Version=20131101`;
 
     const response = await fetch(aladinUrl);
     const data = await response.json();
