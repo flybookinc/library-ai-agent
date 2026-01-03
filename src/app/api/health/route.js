@@ -1,6 +1,8 @@
+//.
+
 export async function GET() {
   return Response.json({
-    status: 'ok',
+    status: "ok",
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV,
     hasGeminiKey: !!process.env.GOOGLE_GEMINI_API_KEY,
