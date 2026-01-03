@@ -40,7 +40,7 @@ export async function findBookIdByIsbn(isbn) {
       page: data.page || null,
       bookImg: data.bookImg || null,
       avgRating: data.avgRating || null,
-      bookReadCount: data.bookReadCount || null,
+      bookreadCount: data.bookreadCount || null,
       hasSummary: data.hasBookSummary || false,
       detailLink: data.detailLink,
       summaryLink: data.summaryLink
@@ -107,7 +107,7 @@ export async function searchBooksOnAladin(bookTitle) {
         ? bookInfo?.bookImg
         : book.cover?.replace("coversum", "cover500"),
       avgRating: bookInfo.avgRating || null,
-      bookReadCount: bookInfo.bookReadCount || null,
+      bookreadCount: bookInfo.bookreadCount || null,
       detailLink: bookInfo?.detailLink,
       summaryLink: bookInfo?.summaryLink,
     };
