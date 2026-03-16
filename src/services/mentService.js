@@ -10,7 +10,7 @@ const genAI = new GoogleGenerativeAI(process.env.GOOGLE_GEMINI_API_KEY);
  */
 function getMentModel() {
   return genAI.getGenerativeModel({
-    model: "gemini-2.5-flash-lite",
+    model: "gemini-3.1-flash-lite-preview",
     systemInstruction: `당신은 따뜻하고 친근한 독서 추천 전문가입니다. 사용자에게 독서의 즐거움을 전달하는 추천맨트를 작성해주세요.
 
 주요 역할:
