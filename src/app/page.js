@@ -32,6 +32,20 @@ export default function Home() {
   const [currentRecommendationId, setCurrentRecommendationId] = useState(null); // 현재 추천 결과 ID
   const [inputFocused, setInputFocused] = useState(false); // input 포커스 상태
   const [showHistorySidebar, setShowHistorySidebar] = useState(false); // 히스토리 사이드바 표시 상태 (기본값: 숨김)
+  const [ssoActive, setSsoActive] = useState(false); // POST / 로 저장된 Bookers SSO 컨텍스트
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/sso/status")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data?.active) setSsoActive(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 화면 크기에 따른 히스토리 사이드바 자동 조절
   useEffect(() => {
@@ -987,7 +1001,10 @@ export default function Home() {
                     )}
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                    {displayBooks.map((book, index) => (
+                    {displayBooks.map((book, index) => {
+                      const detailHref = ssoActive ? "/sso/go" : book.detailLink;
+                      const showDetailLink = Boolean(ssoActive || book.detailLink);
+                      return (
                       <div
                         key={index}
                         className="bg-gray-50 rounded-lg p-4 hover:shadow-md transition-shadow"
@@ -995,12 +1012,20 @@ export default function Home() {
                         <div className="flex items-start space-x-4">
                           {book.cover ? (
                             <div className="flex-shrink-0">
-                              {book.detailLink ? (
+                              {showDetailLink ? (
                                 <a
-                                  href={book.detailLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="책 상세 보기"
+                                  href={detailHref}
+                                  {...(ssoActive
+                                    ? {
+                                        target: "_blank",
+                                        rel: "noopener noreferrer",
+                                        title: "Bookers SSO로 책 상세 보기 (새 창)",
+                                      }
+                                    : {
+                                        target: "_blank",
+                                        rel: "noopener noreferrer",
+                                        title: "책 상세 보기",
+                                      })}
                                 >
                                   <Image
                                     src={book.cover}
@@ -1029,13 +1054,24 @@ export default function Home() {
                           )}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              {book.detailLink ? (
+                              {showDetailLink ? (
                                 <a
-                                  href={book.detailLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-lg font-semibold text-gray-900 line-clamp-2 hover:text-[#2157e4] transition-colors cursor-pointer"
-                                  title="책 상세 보기"
+                                  href={detailHref}
+                                  {...(ssoActive
+                                    ? {
+                                        target: "_blank",
+                                        rel: "noopener noreferrer",
+                                        className:
+                                          "text-lg font-semibold text-gray-900 line-clamp-2 hover:text-[#2157e4] transition-colors cursor-pointer",
+                                        title: "Bookers SSO로 책 상세 보기 (새 창)",
+                                      }
+                                    : {
+                                        target: "_blank",
+                                        rel: "noopener noreferrer",
+                                        className:
+                                          "text-lg font-semibold text-gray-900 line-clamp-2 hover:text-[#2157e4] transition-colors cursor-pointer",
+                                        title: "책 상세 보기",
+                                      })}
                                 >
                                   {book.title}
                                 </a>
@@ -1223,7 +1259,8 @@ export default function Home() {
                             </div>
                           )}
                       </div>
-                    ))}
+                    );
+                    })}
                   </div>
                 </div>
               )}
