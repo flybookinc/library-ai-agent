@@ -48,7 +48,9 @@ export default function TypingAnimation({ text, speed = 50, className = '', onCo
   return (
     <div className={className}>
       <span>{displayText}</span>
-      {isTyping && <span className="inline-block w-0.5 h-5 bg-blue-600 ml-1 animate-blink"></span>}
+      {isTyping && (
+        <span className="inline-block w-0.5 h-[0.95em] min-h-[10px] max-h-[14px] align-text-bottom bg-blue-600 ml-0.5 animate-blink" />
+      )}
     </div>
   );
 }

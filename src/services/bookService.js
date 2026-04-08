@@ -16,7 +16,7 @@ export async function findBookIdByIsbn(isbn) {
 
     // 외부 API 호출
     const response = await fetch(
-      `https://mapi.flybook.kr/book/isbn/${normalizedIsbn}`
+      `https://mapi.flybook.kr/book/isbn/${normalizedIsbn}?includeSummary=true`
     );
 
     if (!response.ok) {
@@ -33,6 +33,32 @@ export async function findBookIdByIsbn(isbn) {
     }
 
     const data = result.data;
+    let summaryMarkdown =
+      data?.bookSummary?.summary ??
+      (typeof data?.bookSummary === "string" ? data.bookSummary : null) ??
+      data?.summary ??
+      data?.summaryMarkdown ??
+      data?.aiSummary ??
+      null;
+
+    // ISBN 응답에는 요약 본문이 비어 있는 경우가 많고, 실제 마크다운은 /book/{id}/summary 에 있다.
+    if (!summaryMarkdown && data?.id && data?.hasBookSummary) {
+      try {
+        const sumRes = await fetch(
+          `https://mapi.flybook.kr/book/${data.id}/summary`
+        );
+        if (sumRes.ok) {
+          const sumJson = await sumRes.json();
+          const payload = sumJson?.data;
+          summaryMarkdown =
+            payload?.summary ??
+            (typeof payload === "string" ? payload : null) ??
+            null;
+        }
+      } catch (e) {
+        log("book summary fetch failed:", e?.message ?? e);
+      }
+    }
 
     // API 응답에서 book ID와 summary 정보 반환
     return {
@@ -42,6 +68,7 @@ export async function findBookIdByIsbn(isbn) {
       avgRating: data.avgRating || null,
       bookreadCount: data.bookreadCount || null,
       hasSummary: data.hasBookSummary || false,
+      summaryMarkdown,
       detailLink: data.detailLink,
       summaryLink: data.summaryLink
         ? data.summaryLink +
@@ -110,6 +137,7 @@ export async function searchBooksOnAladin(bookTitle) {
       bookreadCount: bookInfo.bookreadCount || null,
       detailLink: bookInfo?.detailLink,
       summaryLink: bookInfo?.summaryLink,
+      summaryMarkdown: bookInfo?.summaryMarkdown ?? null,
     };
 
     log(`Book data for "${book.title}":`, {

@@ -38,6 +38,18 @@ const nextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'http',
+        hostname: 'bookthumb.phinf.naver.net',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'bookthumb.phinf.naver.net',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
 };
