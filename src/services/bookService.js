@@ -1,6 +1,7 @@
 import { log, error } from "../lib/logger";
-import { extractMainTitle } from "../lib/bookUtils";
+import { extractMainTitle, extractKeywords } from "../lib/bookUtils";
 import { safeStringify } from "../lib/jsonUtils";
+import { filterAvailableBooks } from "./libraryService";
 
 /**
  * ISBN으로 책 번호 찾기 (API 사용)
@@ -158,12 +159,16 @@ export async function searchBooksOnAladin(bookTitle) {
  * @param {Array} bookInfos - 책 정보 배열
  * @param {Set} recommendedBooks - 이미 추천된 책 목록
  * @param {number} maxValidBooks - 최대 유효한 책 수
+ * @param {Object} options - 추가 옵션
+ * @param {string} options.libraryRegionCode - 도서관 지역 코드 (기본값: '111065' 동대문구정보화도서관)
+ * @param {boolean} options.filterByLibrary - 도서관 소장 여부로 필터링 여부 (기본값: true)
  * @returns {Array} 상세 정보가 포함된 책 배열
  */
 export async function searchBooksWithDetails(
   bookInfos,
   recommendedBooks,
-  maxValidBooks = 6
+  maxValidBooks = 6,
+  options = {}
 ) {
   const booksWithDetails = [];
   let validBookCount = 0;
@@ -199,8 +204,17 @@ export async function searchBooksWithDetails(
     let bookDetails;
     try {
       bookDetails = await searchBooksOnAladin(cleanedTitle);
-    } catch (error) {
-      error(`Aladin API Error for "${cleanedTitle}":`, error);
+
+      // 검색 실패 시 키워드로 재시도
+      if (!bookDetails) {
+        const keywords = extractKeywords(title);
+        if (keywords && keywords !== cleanedTitle) {
+          log(`Retrying with keywords: "${keywords}"`);
+          bookDetails = await searchBooksOnAladin(keywords);
+        }
+      }
+    } catch (err) {
+      error(`Aladin API Error for "${cleanedTitle}":`, err);
       continue;
     }
 
@@ -216,7 +230,30 @@ export async function searchBooksWithDetails(
     }
   }
 
-  return booksWithDetails;
+  // 도서관 소장 필터링 적용
+  const {
+    libraryRegionCode = process.env.LIBRARY_REGION_CODE || '111065', // 기본값: 동대문구정보화도서관
+    filterByLibrary = false, // 기본적으로 필터링 비활성화 (도서관 API 오류 대응)
+  } = options;
+
+  let filteredBooks = booksWithDetails;
+
+  if (filterByLibrary && booksWithDetails.length > 0) {
+    log('Applying library availability filter...');
+    filteredBooks = await filterAvailableBooks(booksWithDetails, libraryRegionCode);
+
+    if (filteredBooks.length < booksWithDetails.length) {
+      log(`Library filter removed ${booksWithDetails.length - filteredBooks.length} books not available at library`);
+    }
+
+    // 필터링 후 결과가 너무 적으면 원본 반환 (최소 3권 이상 유지)
+    if (filteredBooks.length < 3 && booksWithDetails.length >= 3) {
+      log(`Library filter left only ${filteredBooks.length} books, returning unfiltered results`);
+      return booksWithDetails.slice(0, maxValidBooks);
+    }
+  }
+
+  return filteredBooks;
 }
 
 /**

@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import TypingAnimation from "../components/TypingAnimation";
 import RecommendKeywords from "../components/RecommendKeywords";
 import Logo from "../components/Logo";
@@ -14,6 +12,135 @@ import {
   dislikeBookRecommendation,
   cancelBookReaction,
 } from "../services/bookReactionService";
+import { useBookDetailHref } from "../hooks/useBookDetailHref";
+
+function RecommendedBookCard({ book, ssoActive }) {
+  const detailHref = useBookDetailHref(book.detailLink, ssoActive);
+  const showDetailLink = Boolean(ssoActive || book.detailLink);
+
+  return (
+    <div className="group cursor-pointer border border-gray-200 rounded-[20px] p-4 bg-white">
+      <div className="flex gap-4 mb-4">
+        <div className="w-[80px] h-[114px] bg-gray-100 rounded-tr-lg rounded-br-lg rounded-l-none overflow-hidden flex-shrink-0 border-y border-r border-gray-100 transition-shadow relative">
+          <div className="absolute inset-y-0 left-0 w-[10px] bg-gradient-to-r from-black/[0.06] to-transparent z-10"></div>
+          {book.cover ? (
+            showDetailLink ? (
+              <a
+                href={detailHref}
+                {...(ssoActive
+                  ? {
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                      title: "Bookers SSO로 책 상세 보기 (새 창)",
+                    }
+                  : {
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                      title: "책 상세 보기",
+                    })}
+                className="block w-full h-full"
+              >
+                <Image
+                  src={book.cover}
+                  alt={book.title}
+                  width={80}
+                  height={114}
+                  className="w-full h-full object-cover"
+                />
+              </a>
+            ) : (
+              <Image
+                src={book.cover}
+                alt={book.title}
+                width={80}
+                height={114}
+                className="w-full h-full object-cover"
+              />
+            )
+          ) : null}
+        </div>
+
+        <div className="flex flex-col justify-center flex-1 min-w-0">
+          {showDetailLink ? (
+            <a
+              href={detailHref}
+              {...(ssoActive
+                ? {
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                    title: "Bookers SSO로 책 상세 보기 (새 창)",
+                  }
+                : {
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                    title: "책 상세 보기",
+                  })}
+              className="font-bold text-gray-900 text-[17px] leading-tight mb-1 line-clamp-2 hover:text-[#2157e4] transition-colors"
+            >
+              {book.title}
+            </a>
+          ) : (
+            <h4 className="font-bold text-gray-900 text-[17px] leading-tight mb-1 line-clamp-2">
+              {book.title}
+            </h4>
+          )}
+
+          <p className="text-[13px] text-gray-500 truncate mb-1.5">
+            {book.author}
+            {book.publisher && ` · ${book.publisher}`}
+          </p>
+          {book.pubDate && (
+            <p className="text-[13px] text-gray-400 mb-1.5">
+              출간 {book.pubDate}
+            </p>
+          )}
+          {(book.avgRating || book.bookreadCount) && (
+            <div className="flex flex-col gap-0.5">
+              {book.avgRating && (
+                <div className="flex items-center gap-1">
+                  <Image
+                    src="/images/star-on.png"
+                    alt="star"
+                    width={14}
+                    height={14}
+                    className="w-[14px] h-[14px]"
+                  />
+                  <span className="text-[15px] font-bold text-gray-700">
+                    {book.avgRating}
+                  </span>
+                </div>
+              )}
+              {book.bookreadCount && (
+                <p className="text-[13px] text-gray-400">
+                  이 책을 책장에 담은 사람{" "}
+                  <span className="font-bold text-gray-900">
+                    {book.bookreadCount}
+                  </span>
+                  명
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {book.recommendationReason && (
+        <div className="bg-[#F7F8FA] rounded-[16px] p-4">
+          <div className="flex items-center gap-1.5 mb-2">
+            <span className="text-[12px] font-bold text-[#2157e4] bg-[#EAF2FF] px-2 py-1 rounded-[6px]">
+              추천 이유
+            </span>
+          </div>
+          <p className="text-[15px] text-gray-800 leading-[1.6] break-keep">
+            {book.recommendationReason}
+          </p>
+        </div>
+      )}
+
+      {/* 좋아요/싫어요 버튼 제거 */}
+    </div>
+  );
+}
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
@@ -35,8 +162,6 @@ export default function Home() {
   const [inputFocused, setInputFocused] = useState(false); // input 포커스 상태
   const [showHistorySidebar, setShowHistorySidebar] = useState(false); // 히스토리 사이드바 표시 상태 (기본값: 숨김)
   const [ssoActive, setSsoActive] = useState(false); // POST / 로 저장된 Bookers SSO 컨텍스트
-  const [summaryModalBook, setSummaryModalBook] = useState(null);
-  const [summaryModalLoading, setSummaryModalLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,8 +205,8 @@ export default function Home() {
     if (savedHistory) {
       try {
         setHistory(JSON.parse(savedHistory));
-      } catch (error) {
-        error("히스토리 로드 오류:", error);
+      } catch (err) {
+        error("히스토리 로드 오류:", err);
       }
     }
     setHistoryLoading(false);
@@ -227,19 +352,6 @@ export default function Home() {
     handleSubmit(undefined, keyword);
   };
 
-  const closeSummaryModal = useCallback(() => {
-    setSummaryModalBook(null);
-  }, []);
-
-  useEffect(() => {
-    if (!summaryModalBook) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") closeSummaryModal();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [summaryModalBook, closeSummaryModal]);
-
   const handleSubmit = async (e, overridePrompt) => {
     if (e?.preventDefault) e.preventDefault();
     const promptText = (overridePrompt ?? prompt).trim();
@@ -305,12 +417,14 @@ export default function Home() {
         const mentDecoder = new TextDecoder();
 
         const processMentStream = async () => {
+          let sseBuffer = "";
           while (true) {
             const { done, value } = await mentReader.read();
-            if (done) break;
-
-            const chunk = mentDecoder.decode(value);
-            const lines = chunk.split("\n");
+            sseBuffer += mentDecoder.decode(value ?? new Uint8Array(), {
+              stream: !done,
+            });
+            const lines = sseBuffer.split("\n");
+            sseBuffer = lines.pop() ?? "";
 
             for (const line of lines) {
               if (line.startsWith("data: ")) {
@@ -343,11 +457,12 @@ export default function Home() {
                       }
                       break;
                   }
-                } catch (error) {
-                  error("JSON 파싱 오류:", error);
+                } catch (err) {
+                  error("JSON 파싱 오류:", err);
                 }
               }
             }
+            if (done) break;
           }
         };
 
@@ -362,13 +477,15 @@ export default function Home() {
 
       const reader = bookResponse.body.getReader();
       const decoder = new TextDecoder();
+      let sseBuffer = "";
 
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
+        sseBuffer += decoder.decode(value ?? new Uint8Array(), {
+          stream: !done,
+        });
+        const lines = sseBuffer.split("\n");
+        sseBuffer = lines.pop() ?? "";
 
         for (const line of lines) {
           if (line.startsWith("data: ")) {
@@ -437,14 +554,15 @@ export default function Home() {
                   }
                   break;
               }
-            } catch (error) {
-              error("JSON 파싱 오류:", error);
+            } catch (err) {
+              error("JSON 파싱 오류:", err);
             }
           }
         }
+        if (done) break;
       }
-    } catch (error) {
-      error("Error:", error);
+    } catch (err) {
+      error("Error:", err);
       setStatus("추천을 가져오는 중 오류가 발생했습니다.");
       setLoading(false);
       setMentLoading(false);
@@ -456,7 +574,7 @@ export default function Home() {
           event_label: "도서 추천 네트워크 오류",
           value: 1,
           custom_parameter: prompt.trim(),
-          error_message: error.message,
+          error_message: err.message,
         });
       }
     }
@@ -625,14 +743,14 @@ export default function Home() {
             apiResult.error,
           );
         }
-      } catch (error) {
+      } catch (err) {
         error(
           isCanceling
             ? `${
                 reaction === "like" ? "좋아요" : "싫어요"
               } 취소 API 호출 중 오류:`
             : `${reaction === "like" ? "좋아요" : "싫어요"} API 호출 중 오류:`,
-          error,
+          err,
         );
       }
     } else {
@@ -760,7 +878,7 @@ export default function Home() {
                     }
                   >
                     <img
-                      src="/images/search.png"
+                      src="/images/icon-search.png"
                       alt="search"
                       className="w-[20px] h-[20px] opacity-40 shrink-0"
                     />
@@ -906,220 +1024,13 @@ export default function Home() {
                     )}
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-5">
-                    {displayBooks.map((book, index) => {
-                      const detailHref = ssoActive
-                        ? "/sso/go"
-                        : book.detailLink;
-                      const showDetailLink = Boolean(
-                        ssoActive || book.detailLink,
-                      );
-                      return (
-                        <div
-                          key={index}
-                          className="group cursor-pointer border border-gray-200 rounded-[20px] p-4 bg-white"
-                        >
-                          <div className="flex gap-4 mb-4">
-                            <div className="w-[80px] h-[114px] bg-gray-100 rounded-tr-lg rounded-br-lg rounded-l-none overflow-hidden flex-shrink-0 border-y border-r border-gray-100 transition-shadow relative">
-                              <div className="absolute inset-y-0 left-0 w-[10px] bg-gradient-to-r from-black/[0.06] to-transparent z-10"></div>
-                              {book.cover ? (
-                                showDetailLink ? (
-                                  <a
-                                    href={detailHref}
-                                    {...(ssoActive
-                                      ? {
-                                          target: "_blank",
-                                          rel: "noopener noreferrer",
-                                          title:
-                                            "Bookers SSO로 책 상세 보기 (새 창)",
-                                        }
-                                      : {
-                                          target: "_blank",
-                                          rel: "noopener noreferrer",
-                                          title: "책 상세 보기",
-                                        })}
-                                    className="block w-full h-full"
-                                  >
-                                    <Image
-                                      src={book.cover}
-                                      alt={book.title}
-                                      width={80}
-                                      height={114}
-                                      className="w-full h-full object-cover"
-                                    />
-                                  </a>
-                                ) : (
-                                  <Image
-                                    src={book.cover}
-                                    alt={book.title}
-                                    width={80}
-                                    height={114}
-                                    className="w-full h-full object-cover"
-                                  />
-                                )
-                              ) : null}
-                            </div>
-
-                            <div className="flex flex-col justify-center flex-1 min-w-0">
-                              {showDetailLink ? (
-                                <a
-                                  href={detailHref}
-                                  {...(ssoActive
-                                    ? {
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        title:
-                                          "Bookers SSO로 책 상세 보기 (새 창)",
-                                      }
-                                    : {
-                                        target: "_blank",
-                                        rel: "noopener noreferrer",
-                                        title: "책 상세 보기",
-                                      })}
-                                  className="font-bold text-gray-900 text-[17px] leading-tight mb-1 line-clamp-2 hover:text-[#2157e4] transition-colors"
-                                >
-                                  {book.title}
-                                </a>
-                              ) : (
-                                <h4 className="font-bold text-gray-900 text-[17px] leading-tight mb-1 line-clamp-2">
-                                  {book.title}
-                                </h4>
-                              )}
-
-                              <p className="text-[13px] text-gray-500 truncate mb-1.5">
-                                {book.author}
-                                {book.publisher && ` · ${book.publisher}`}
-                              </p>
-                              {(book.avgRating || book.bookreadCount) && (
-                                <div className="flex flex-col gap-0.5">
-                                  {book.avgRating && (
-                                    <div className="flex items-center gap-1">
-                                      <Image
-                                        src="/images/star-on.png"
-                                        alt="star"
-                                        width={14}
-                                        height={14}
-                                        className="w-[14px] h-[14px]"
-                                      />
-                                      <span className="text-[15px] font-bold text-gray-700">
-                                        {book.avgRating}
-                                      </span>
-                                    </div>
-                                  )}
-                                  {book.bookreadCount && (
-                                    <p className="text-[13px] text-gray-400">
-                                      이 책을 책장에 담은 사람{" "}
-                                      <span className="font-bold text-gray-900">
-                                        {book.bookreadCount}
-                                      </span>
-                                      명
-                                    </p>
-                                  )}
-                                </div>
-                              )}
-                              {book.pubDate && (
-                                <p className="text-[13px] text-gray-400">
-                                  {book.pubDate}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          {book.recommendationReason && (
-                            <div className="bg-[#F7F8FA] rounded-[16px] p-4">
-                              <div className="flex items-center gap-1.5 mb-2">
-                                <span className="text-[12px] font-bold text-[#2157e4] bg-[#EAF2FF] px-2 py-1 rounded-[6px]">
-                                  추천 이유
-                                </span>
-                              </div>
-                              <p className="text-[15px] text-gray-800 leading-[1.6] break-keep">
-                                {book.recommendationReason}
-                              </p>
-                            </div>
-                          )}
-
-                          {book.id && (
-                            <div className="mt-3 pt-3 border-t border-gray-200">
-                              <button
-                                type="button"
-                                onClick={async (e) => {
-                                  // 카드 내 링크(<a>) 클릭 이벤트가 같이 타는 케이스 방지
-                                  e.preventDefault();
-                                  e.stopPropagation();
-
-                                  console.log("book", book);
-                                  // 요약이 있으면 모달에서 보여준다. (요약 본문이 없으면 가져와서 채운다)
-                                  if (book.summaryMarkdown) {
-                                    setSummaryModalBook({
-                                      ...book,
-                                      summaryMarkdown:
-                                        book.summaryMarkdown ??
-                                        "요약을 불러오는 중입니다...",
-                                    });
-
-                                    if (!book.summaryMarkdown) {
-                                      setSummaryModalLoading(true);
-                                      try {
-                                        const res = await fetch(
-                                          `/api/book-ai-summary?bookId=${encodeURIComponent(
-                                            book.id,
-                                          )}`,
-                                          { cache: "no-store" },
-                                        );
-                                        const json = await res.json();
-                                        const summary =
-                                          json?.ok && json?.summary
-                                            ? json.summary
-                                            : null;
-                                        if (summary) {
-                                          setSummaryModalBook((prev) =>
-                                            prev && prev.id === book.id
-                                              ? {
-                                                  ...prev,
-                                                  summaryMarkdown: summary,
-                                                }
-                                              : prev,
-                                          );
-                                        }
-                                      } catch (e) {
-                                        // ignore; fallback below
-                                      } finally {
-                                        setSummaryModalLoading(false);
-                                      }
-                                    }
-                                    return;
-                                  }
-
-                                  // 요약이 없으면 기존 summary 페이지를 새 탭으로 연다.
-                                  window.open(
-                                    `https://www.flybook.kr/book/${book.id}/summary`,
-                                    "_blank",
-                                    "noopener,noreferrer",
-                                  );
-                                }}
-                                className="inline-flex items-center text-sm font-medium text-green-600 hover:text-green-700 transition-colors"
-                              >
-                                <svg
-                                  className="w-4 h-4 mr-1"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                  />
-                                </svg>
-                                책 요약 보기
-                              </button>
-                            </div>
-                          )}
-
-                          {/* 좋아요/싫어요 버튼 제거 */}
-                        </div>
-                      );
-                    })}
+                    {displayBooks.map((book, index) => (
+                      <RecommendedBookCard
+                        key={book.id ?? book.detailLink ?? index}
+                        book={book}
+                        ssoActive={ssoActive}
+                      />
+                    ))}
                   </div>
                 </div>
               )}
@@ -1242,102 +1153,6 @@ export default function Home() {
               )}
             </div>
           </div>
-        </div>
-      )}
-
-      {/* 책 요약 모달 */}
-      {summaryModalBook && (
-        <div
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeSummaryModal();
-          }}
-        >
-          <div className="bg-white rounded-[20px] shadow-xl w-full max-w-[760px] max-h-[85vh] overflow-hidden border border-gray-200">
-            <div className="flex items-center justify-between p-4 border-b border-gray-100">
-              <div className="min-w-0">
-                <p className="text-[13px] text-gray-500">AI 책 요약</p>
-                <h3 className="text-[16px] font-semibold text-gray-900 truncate">
-                  {summaryModalBook.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={closeSummaryModal}
-                className="w-9 h-9 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-600"
-                aria-label="닫기"
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div className="p-5 md:p-6 pb-8 md:pb-10 overflow-y-auto max-h-[calc(85vh-64px)]">
-              {summaryModalLoading && (
-                <p className="text-[13px] text-gray-500 mb-3">
-                  요약을 불러오는 중입니다...
-                </p>
-              )}
-              <div className="markdown-viewer">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {String(summaryModalBook.summaryMarkdown || "")}
-                </ReactMarkdown>
-              </div>
-            </div>
-          </div>
-
-          <style>{`
-            .markdown-viewer {
-              font-size: 15px;
-              line-height: 1.7;
-              color: #374151;
-              word-break: keep-all;
-            }
-            .markdown-viewer p { margin-bottom: 0.875em; }
-            .markdown-viewer p:last-child { margin-bottom: 0; }
-            .markdown-viewer strong { font-weight: 600; color: #111827; }
-            .markdown-viewer em { font-style: italic; }
-            .markdown-viewer h1, .markdown-viewer h2, .markdown-viewer h3, .markdown-viewer h4 {
-              font-weight: 700; color: #111827; margin-top: 1.25em; margin-bottom: 0.5em; line-height: 1.35;
-            }
-            .markdown-viewer h1 { font-size: 1.25rem; }
-            .markdown-viewer h2 { font-size: 1.125rem; }
-            .markdown-viewer h3, .markdown-viewer h4 { font-size: 1rem; }
-            .markdown-viewer h1:first-child, .markdown-viewer h2:first-child,
-            .markdown-viewer h3:first-child, .markdown-viewer h4:first-child { margin-top: 0; }
-            .markdown-viewer ul, .markdown-viewer ol { margin: 0.75em 0; padding-left: 1.5em; }
-            .markdown-viewer ul { list-style-type: disc; }
-            .markdown-viewer ol { list-style-type: decimal; }
-            .markdown-viewer li { margin-bottom: 0.375em; }
-            .markdown-viewer li p { margin-bottom: 0.375em; }
-            .markdown-viewer blockquote {
-              margin: 1em 0; padding-left: 1em; border-left: 4px solid #3B82F6;
-              color: #4B5563; font-style: italic;
-            }
-            .markdown-viewer code {
-              font-size: 0.9em; padding: 0.15em 0.4em; background: #F3F4F6;
-              border-radius: 0.25rem; color: #1F2937; font-family: ui-monospace, monospace;
-            }
-            .markdown-viewer pre {
-              margin: 1em 0; padding: 1rem; background: #F9FAFB; border-radius: 0.5rem;
-              overflow-x: auto; font-size: 0.9em;
-            }
-            .markdown-viewer pre code { padding: 0; background: transparent; border-radius: 0; }
-            .markdown-viewer a { color: #2563EB; text-decoration: underline; text-underline-offset: 2px; }
-            .markdown-viewer a:hover { color: #1D4ED8; }
-            .markdown-viewer hr { margin: 1.5em 0; border: none; border-top: 1px solid #E5E7EB; }
-          `}</style>
         </div>
       )}
     </>

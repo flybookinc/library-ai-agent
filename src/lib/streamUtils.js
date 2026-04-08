@@ -1,10 +1,12 @@
+import { safeStringify } from './jsonUtils';
+
 /**
  * 스트리밍 응답을 위한 데이터 포맷팅 함수
  * @param {Object} data - 전송할 데이터
  * @returns {string} 포맷된 스트리밍 데이터
  */
 export function sendStreamData(data) {
-  return `data: ${JSON.stringify(data)}\n\n`;
+  return `data: ${safeStringify(data)}\n\n`;
 }
 
 /**

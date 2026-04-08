@@ -1,0 +1,45 @@
+{
+  "response": {
+    "request": {
+      "libCode": "111377",
+      "type": "all",
+      "isbn13": "9788925588735",
+      "format": "json"
+    },
+    "libNm": "서초구립반포도서관",
+    "pageNo": 1,
+    "pageSize": 100,
+    "numFound": 1,
+    "resultNum": 1,
+    "docs": [
+      {
+        "doc": {
+          "bookname": "프로젝트 헤일메리",
+          "authors": "앤디 위어 지음;강동혁 옮김",
+          "publisher": "알에이치코리아(RHK)",
+          "publication_year": "2021",
+          "isbn13": "9788925588735",
+          "set_isbn13": "",
+          "bookImageURL": "https://image.aladin.co.kr/product/27045/43/cover/8925588730_1.jpg",
+          "addition_symbol": "03840",
+          "vol": "",
+          "class_no": "843.6",
+          "class_nm": "문학 > 영미문학 > 소설",
+          "callNumbers": [
+            {
+              "callNumber": {
+                "separate_shelf_code": "",
+                "separate_shelf_name": "",
+                "book_code": "위64ㅍ",
+                "shelf_loc_code": "AA01",
+                "shelf_loc_name": "[반포]종합자료실1(3층)",
+                "copy_code": ""
+              }
+            }
+          ],
+          "reg_date": "2021-06-03"
+        }
+      }
+    ]
+  }
+}

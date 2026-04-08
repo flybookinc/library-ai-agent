@@ -19,12 +19,12 @@ export async function POST(request) {
         Connection: 'keep-alive',
       },
     });
-  } catch (error) {
-    error('Gemini API Error:', error);
+  } catch (err) {
+    error('Gemini API Error:', err);
     return Response.json(
       {
         message: 'AI 추천맨트를 가져오는 중 오류가 발생했습니다.',
-        error: error.message,
+        error: err.message,
       },
       { status: 500 }
     );

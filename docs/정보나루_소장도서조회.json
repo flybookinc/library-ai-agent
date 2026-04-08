@@ -1,0 +1,13 @@
+{
+  "response": {
+    "request": {
+      "isbn13": "9788925588735",
+      "libCode": "111065",
+      "format": "json"
+    },
+    "result": {
+      "hasBook": "Y",
+      "loanAvailable": "Y"
+    }
+  }
+}

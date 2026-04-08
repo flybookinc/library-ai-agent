@@ -92,6 +92,34 @@ export function extractMainTitle(fullTitle) {
 }
 
 /**
+ * 복잡한 제목에서 핵심 키워드 추출
+ * @param {string} fullTitle - 전체 제목
+ * @returns {string} 추출된 키워드
+ */
+export function extractKeywords(fullTitle) {
+  if (!fullTitle) return '';
+
+  // 세트 도서 패턴 제거
+  let keywords = fullTitle
+    .replace(/세트\s*\(전\d+권\)/gi, '')
+    .replace(/세트\s*\(전\d+권\)/gi, '')
+    .replace(/\(전\d+권\)/gi, '')
+    .replace(/전\d+권/gi, '')
+    .replace(/전\d+권/gi, '')
+    .trim();
+
+  // 슬래시로 구분된 여러 책 중 첫 번째 책만 사용
+  if (keywords.includes('/')) {
+    keywords = keywords.split('/')[0].trim();
+  }
+
+  // 괄호 안의 설명 제거
+  keywords = keywords.replace(/\([^)]*\)/g, '').trim();
+
+  return keywords;
+}
+
+/**
  * AI 추천 텍스트에서 책 정보를 파싱하는 함수
  * @param {string} recommendations - AI 추천 텍스트
  * @returns {Array} 파싱된 책 정보 배열

@@ -30,7 +30,7 @@ function getGeminiModel() {
 - 책 제목과 추천 이유를 명확히 구분
 - 각 책마다 2-3줄의 추천 이유 제공
 - 한국어로 작성하며 친근하고 이해하기 쉬운 표현 사용
-- 최대 10권까지 추천 가능
+- 최대 20권까지 추천 가능
 
 책 추천 시 주의사항:
 - 부적절하거나 유해한 내용의 책은 추천하지 않음
@@ -48,7 +48,7 @@ function getGeminiModel() {
  */
 function createRecommendationPrompt(prompt, recommendedBooks = new Set()) {
   return `
-    다음 요청에 대해 10권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
+    다음 요청에 대해 20권의 도서를 추천해주세요. 각 책에 대해 다음 형식 중 하나로 제공해주세요:
     
     형식 1:
     책 제목: [책 제목]
@@ -108,7 +108,7 @@ export async function getBookRecommendations(prompt, recommendedBooks = new Set(
 
     return {
       recommendations,
-      bookInfos: bookInfos.slice(0, 10), // 최대 10개만 사용
+      bookInfos: bookInfos.slice(0, 20), // 최대 20개
     };
   } catch (error) {
     error('Gemini API Error:', error);

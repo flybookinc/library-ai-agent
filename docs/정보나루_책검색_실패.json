@@ -1,0 +1,15 @@
+{
+  "response": {
+    "request": {
+      "libCode": "111065",
+      "type": "all",
+      "isbn13": "9788225588735",
+      "format": "json"
+    },
+    "libNm": "동대문구정보화도서관",
+    "pageNo": 1,
+    "pageSize": 100,
+    "numFound": 0,
+    "resultNum": 0
+  }
+}
